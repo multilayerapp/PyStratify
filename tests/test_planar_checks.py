@@ -1,4 +1,4 @@
-"""Fresnel at oblique incidence, the bare-substrate ratio, the S-matrix cross-check and incoherent stacks against an explicit phase average (benchmarks/planar_checks.py)."""
+"""Fresnel at oblique incidence, the bare-substrate ratio and its published figures, the S-matrix cross-check and incoherent stacks against an explicit phase average (benchmarks/planar_checks.py)."""
 
 import sys
 from pathlib import Path
@@ -18,6 +18,10 @@ def test_incoherent_stack_against_explicit_phase_average():
 
 def test_bare_substrate_matches_the_fresnel_ratio():
     assert_rows(planar_checks.bare_substrate_ratio())
+
+
+def test_the_bare_substrate_figures_draw_what_the_calculator_reports():
+    assert_rows(planar_checks.bare_substrate_figure())
 
 
 def test_scattering_matrix_cross_check():

@@ -15,6 +15,7 @@ layers where a transfer-matrix product would overflow. ``tests/test_planar_check
 from __future__ import annotations
 
 import itertools
+import json
 import sys
 import warnings
 from pathlib import Path
@@ -26,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from checks import report, row  # noqa: E402
+from pystratify.ellipsometry import Sample, simulate  # noqa: E402
 from pystratify.planar import (  # noqa: E402
     R_from_r, T_from_t, absorp_in_each_layer, coh_tmm, ellips, inc_tmm, interface_r, interface_t, list_snell, make_2x2_array,
     pim_absorp_in_each_layer, pim_tmm, position_resolved, power_entering_from_r,
@@ -114,20 +116,76 @@ def scattering_matrix_cross_check():
 SUBSTRATES = ((1.5 + 0.0j, 50.0), (1.5 + 0.0j, 70.0), (1.5 + 0.3j, 65.0), (0.2 + 3.0j, 70.0))
 
 
-def bare_substrate_rho(n_sub, deg, lam=0.633):
-    """(tan Psi e^{i Delta} from pystratify.planar.ellips, -r_p / r_s from the Fresnel equations) of a bare substrate."""
+def _bare_substrate(n_sub, deg, lam):
+    """pystratify.planar.ellips of a bare substrate, and its r_s, r_p from the Fresnel equations."""
     th = np.deg2rad(deg)
     data = ellips(np.array([1.0, n_sub], dtype=complex), np.array([inf, inf]), th, lam)
     kx = np.sin(th)
     cos_i, cos_f = _forward_cos(1.0, kx), _forward_cos(n_sub, kx)
     r_s, _ = _fresnel_amplitudes("s", 1.0, n_sub, cos_i, cos_f)
     r_p, _ = _fresnel_amplitudes("p", 1.0, n_sub, cos_i, cos_f)
+    return data, r_s, r_p
+
+
+def instrument_delta(delta):
+    """An ellipsometer's Delta in degrees, in [0, 360), from planar.ellips's transfer-matrix Delta in radians: 180 deg
+    minus it, wrapped, 360 read as 0. That is the instrument (Nebraska) convention of pystratify.ellipsometry,
+    tan Psi e^{i Delta} = conj(r_p / r_s), and the conversion by which multilayer.app's calculator reports Delta."""
+    out = (180.0 - np.degrees(delta)) % 360.0
+    return np.where(out >= 360.0, 0.0, out)[()]
+
+
+def bare_substrate_rho(n_sub, deg, lam=0.633):
+    """(tan Psi e^{i Delta} from pystratify.planar.ellips, -r_p / r_s from the Fresnel equations) of a bare substrate:
+    the transfer-matrix phase."""
+    data, r_s, r_p = _bare_substrate(n_sub, deg, lam)
     return np.tan(data["psi"]) * np.exp(1j * data["Delta"]), -r_p / r_s
 
 
+def bare_substrate_instrument_rho(n_sub, deg, lam=0.633):
+    """(tan Psi e^{i Delta} with Delta as an ellipsometer and multilayer.app's calculator report it, `instrument_delta`
+    of pystratify.planar.ellips's; conj(r_p / r_s) from the Fresnel equations) of a bare substrate."""
+    data, r_s, r_p = _bare_substrate(n_sub, deg, lam)
+    return np.tan(data["psi"]) * np.exp(1j * np.radians(instrument_delta(data["Delta"]))), np.conj(r_p / r_s)
+
+
 def bare_substrate_ratio():
-    return [row(f"bare substrate n = {n_sub:g} at {deg:g} deg", "|rho - (-r_p / r_s)|", abs(np.subtract(*bare_substrate_rho(n_sub, deg))), 1e-12)
-            for n_sub, deg in SUBSTRATES]
+    return ([row(f"bare substrate n = {n_sub:g} at {deg:g} deg", "|rho - (-r_p / r_s)|", abs(np.subtract(*bare_substrate_rho(n_sub, deg))), 1e-12)
+             for n_sub, deg in SUBSTRATES]
+            + [row(f"bare substrate n = {n_sub:g} at {deg:g} deg, instrument Delta", "|rho - conj(r_p / r_s)|",
+                   abs(np.subtract(*bare_substrate_instrument_rho(n_sub, deg))), 1e-12)
+               for n_sub, deg in SUBSTRATES])
+
+
+FIGURES = Path(__file__).resolve().parents[1] / "docs" / "figures"
+FIGURE_SUBSTRATES = (1.5 + 0.0j, 1.5 + 0.3j, 0.2 + 3.0j)  # the curves c0, c1, c2 of "Bare substrates: Psi" and "Delta"
+
+
+def _gap(a, b):
+    """|a - b| in degrees on the circle, so 0 and 359.999 are close."""
+    return np.abs((np.asarray(a, float) - np.asarray(b, float) + 180.0) % 360.0 - 180.0)
+
+
+def bare_substrate_figure():
+    """The published figures "Bare substrates: Psi" and "Delta" (docs/figures/, what multilayer.app's Verification page
+    draws) at every angle drawn, against Psi and Delta as the calculator reports them: planar.ellips with
+    `instrument_delta`, the API's conversion, and pystratify.ellipsometry.simulate, the instrument-convention model the
+    API's tests hold the calculator's Ellipsometry card to."""
+    figures = {q: json.loads((FIGURES / f"bare-substrate-{q}.json").read_text()) for q in ("psi", "delta")}
+    angles = np.asarray(figures["delta"]["x"], float)
+    rows = []
+    for i, n_sub in enumerate(FIGURE_SUBSTRATES):
+        drawn = {q: np.asarray(next(s for s in f["series"] if s["key"] == f"c{i}")["y"], float) for q, f in figures.items()}
+        reported = [_bare_substrate(n_sub, a, 0.633)[0] for a in angles]
+        psi = np.degrees([d["psi"] for d in reported])
+        delta = np.array([instrument_delta(d["Delta"]) for d in reported])
+        model = simulate(Sample([], substrate=n_sub), 633.0, angles)
+        name = f"the published bare-substrate figures, n = {n_sub:g}, {angles.size} angles"
+        rows += [row(name, "max |Delta drawn - (180 deg - planar.ellips Delta)| [deg]", _gap(drawn["delta"], delta), 1e-9),
+                 row(name, "max |Delta drawn - ellipsometry.simulate Delta| [deg]", _gap(drawn["delta"], model.delta), 1e-9),
+                 row(name, "max |Psi drawn - planar.ellips Psi| [deg]", np.abs(drawn["psi"] - psi), 1e-9),
+                 row(name, "max |Psi drawn - ellipsometry.simulate Psi| [deg]", np.abs(drawn["psi"] - model.psi), 1e-9)]
+    return rows
 
 
 def _coh_rt(pol, n_list, d_list, th_0, lam_vac):
@@ -251,7 +309,7 @@ def position_resolved_absorption():
 
 
 def all_rows():
-    return fresnel_oblique_brewster_normal() + bare_substrate_ratio() + scattering_matrix_cross_check() + position_resolved_absorption() + incoherent_stack_against_phase_average()
+    return fresnel_oblique_brewster_normal() + bare_substrate_ratio() + bare_substrate_figure() + scattering_matrix_cross_check() + position_resolved_absorption() + incoherent_stack_against_phase_average()
 
 
 if __name__ == "__main__":

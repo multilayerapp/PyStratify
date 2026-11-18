@@ -5,6 +5,13 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **Verification's bare-substrate figures read as an ellipsometer and the calculator do**: "Bare substrates: Δ"
+  (`benchmarks/pages/films_plane_wave_consistency.py`) drew `planar.ellips`'s transfer-matrix phase, 0° on glass below
+  Brewster, while the calculator it opens reports the instrument Δ, 180° there. Both figures now draw
+  tan Ψ e^{iΔ} = conj(r_p / r_s), the reference being Fresnel's conj(r_p / r_s), and Δ is 180° minus the transfer-matrix
+  phase, as the calculator converts it (`planar_checks.instrument_delta`); Ψ is the same in both. `benchmarks/planar_checks.py`
+  asserts the instrument ratio beside the transfer-matrix one, and holds the published figures, at every angle
+  drawn, to that conversion and to `ellipsometry.simulate` (`PLANAR_CHECKS.md`).
 - **The timing tables have a run behind them**: `benchmarks/timings.py` writes each task of the README's and
   `docs/NUMERICS.md`'s tables out from the setup of `docs/GUIDE.md`, `examples/` or `benchmarks/convergence.py`, times
   it on one thread and writes `benchmarks/TIMINGS.md` (date, machine, versions, commit, medians); both tables now

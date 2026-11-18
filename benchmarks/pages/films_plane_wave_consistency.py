@@ -110,8 +110,8 @@ def plot_opaque_metal_film():
 
 
 def _bare_substrate(part):
-    """Ψ or Δ of three bare substrates against −r_p / r_s from Fresnel, 633 nm."""
-    from planar_checks import bare_substrate_rho
+    """Ψ or Δ of three bare substrates as an ellipsometer reports them, against conj(r_p / r_s) from Fresnel, 633 nm."""
+    from planar_checks import bare_substrate_instrument_rho
 
     angles = np.linspace(1, 89, 89)
     every = 3  # Fresnel every 3°
@@ -120,21 +120,23 @@ def _bare_substrate(part):
         def drawn(z):
             return np.degrees(np.arctan(np.abs(z)))
     else:
-        def drawn(z):
-            return np.degrees(np.angle(z)) % 360
+        def drawn(z):  # in [0°, 360°), 360° read as 0°, as the calculator prints Δ
+            delta = np.degrees(np.angle(z)) % 360
+            return np.where(delta >= 360, 0.0, delta)
     lines, refs, diffs = [], [], []
     for i, (n_sub, label) in enumerate(cases):
-        ours = np.array([bare_substrate_rho(n_sub, a)[0] for a in angles])
-        theirs = np.array([bare_substrate_rho(n_sub, a)[1] for a in angles[::every]])
+        ours = np.array([bare_substrate_instrument_rho(n_sub, a)[0] for a in angles])
+        theirs = np.array([bare_substrate_instrument_rho(n_sub, a)[1] for a in angles[::every]])
         lines.append(line(f"c{i}", f"{label}, PyStratify", drawn(ours)))
-        refs.append(dots(f"c{i}_ref", f"{label}, −r_p / r_s from Fresnel", drawn(theirs), every, size=angles.size))
+        refs.append(dots(f"c{i}_ref", f"{label}, conj(r_p / r_s) from Fresnel", drawn(theirs), every, size=angles.size))
         diffs.append(np.max(np.abs(ours[::every] - theirs)))
     return result(
-        angles, lines + refs, worst=max(diffs), worst_label="largest |ρ − (−r_p / r_s)|",
-        note="Ellipsometry's ratio ρ = tan Ψ e^{iΔ} of a bare substrate is the ratio of its Fresnel coefficients, "
-             "−r_p / r_s in PyStratify's sign convention; the test asserts four (substrate, angle) pairs to 1e-12, "
-             "the plot sweeps the angle, at 633 nm. For the lossless n = 1.5 Δ jumps by 180° at Brewster's angle, "
-             "56.3°.")
+        angles, lines + refs, worst=max(diffs), worst_label="largest |ρ − conj(r_p / r_s)|",
+        note="An ellipsometer reports ρ = tan Ψ e^{iΔ} = conj(r_p / r_s), and so does the calculator: for a bare "
+             "substrate, the conjugate of the ratio of its Fresnel coefficients. PyStratify's planar.ellips keeps the "
+             "transfer-matrix phase, arg(−r_p / r_s); the calculator, and this plot, report 180° minus it. The test "
+             "asserts four (substrate, angle) pairs to 1e-12, the plot sweeps the angle, at 633 nm. For the lossless "
+             "n = 1.5 Δ drops from 180° to 0° at Brewster's angle, 56.3°.")
 
 
 @figure("bare-substrate-psi", "Bare substrates: Ψ", "angle of incidence [°]", "Ψ [°]")
