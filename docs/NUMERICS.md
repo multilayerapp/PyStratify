@@ -149,8 +149,9 @@ energy balance remains a test.
   `EmissionRates.absorption`, `.sheet_absorption` and `DecayRates.nonradiative`) is computed from
   the amplitudes of the logarithmic solver, whose logarithms grow like l ln(l/x). Within a few
   tenths of a nanometre of an absorbing layer, where 10³–10⁴ orders are summed, this limits the
-  absorption to ~1e-13 relative at 1 nm, ~1e-12 at 0.1 nm and ~1e-11 at 0.05 nm (visible as the
-  energy balance total − radiative − absorbed). Total rate, radiative rate and frequency shift come
+  absorption to ~1e-13 relative at 1 nm and to ~1e-11 at 0.1 and 0.05 nm for electric dipoles (a
+  few 1e-12 for magnetic ones; visible as the energy balance total − radiative − absorbed; measured
+  on SiO₂@Au nanoshells of 50/55 and 10/12 nm in `tests/test_routes.py`). Total rate, radiative rate and frequency shift come
   from the normalized formulation and are not affected.
 * *Quadrupoles deep in a subwavelength lossless core.* There the outgoing solution is nearly a
   standing wave and the radiative part 1 + Re S of the low orders is a small difference: ~1e-14 for

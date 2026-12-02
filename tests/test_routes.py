@@ -121,6 +121,24 @@ def test_energy_balance_next_to_lossless_interfaces(d):
             assert abs(out.total / out.radiative - 1) < 1.5e-13, (name, position)
 
 
+@pytest.mark.parametrize("radii", [[50.0, 55.0], [10.0, 12.0]])
+@pytest.mark.parametrize("dipole, bound", [("electric", 4e-11), ("magnetic", 8e-12)])
+def test_absorption_next_to_a_gold_shell(radii, dipole, bound):
+    """docs/NUMERICS.md, "Absorption next to metal": the absorbed power from the loss integrals against
+    total - radiative of the normalized formulation, 1, 0.1 and 0.05 nm from the gold of a SiO2@Au nanoshell in
+    water (core and host).  Measured: 1e-13 at 1 nm; at 0.1 and 0.05 nm 1e-11 for electric and 2e-12 for magnetic
+    dipoles on the 50/55 nm shell, 3e-12 and 9e-13 on the 10/12 nm one."""
+
+    def error(d):
+        rates = ps.decay_rates(radii, [1.45, AU, 1.33], 614.0, [radii[0] - d, radii[1] + d], dipole=dipole,
+                               normalization="shell", warn=False)  # fmt: skip
+        absorbed, balance = np.asarray(rates.nonradiative), np.asarray(rates.total) - np.asarray(rates.radiative)
+        return np.max(np.abs(absorbed / balance - 1))
+
+    assert error(1.0) <= 5e-13
+    assert max(error(0.1), error(0.05)) <= bound
+
+
 def test_logarithmic_route_flags_its_energy_balance():
     """A quadrupole 0.1 nm from a lossless interface: the log route's l-sums look converged, the balance does not."""
     with warnings.catch_warnings():

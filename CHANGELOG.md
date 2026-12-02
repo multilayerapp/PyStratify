@@ -5,6 +5,11 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **The accuracy of the absorbed power next to a metal is stated as measured** (assurance O13): the docstrings of
+  `decay_rates` and `emission_rates` and `docs/NUMERICS.md` gave ~1e-12 at 0.1 nm and ~1e-11 at 0.05 nm from an
+  absorbing layer, which holds for a 10/12 nm gold nanoshell but not for a 50/55 nm one, where an electric dipole
+  0.1 nm from the gold has 1e-11. They now give ~1e-11 at 0.1 and 0.05 nm for electric dipoles and a few 1e-12
+  for magnetic ones, and `tests/test_routes.py` measures it on both shells. No result changes.
 - **`green_dyadic` takes an array of points for `r2`** (provisional API, `docs/API.md` ruling 1): for `r2` of shape
   (M, 3) the result holds (M, 3, 3) dyadics, and `orders` and `converged` are (M,). Summed over m, the dyadic is five
   series in l whose radial factors depend on the radii of the two points only and whose angular functions (P_l,

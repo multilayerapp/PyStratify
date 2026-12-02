@@ -56,7 +56,8 @@ pytest
 * `test_routes.py`: the normalized route of `decay_rates` and `emission_rates` against the
   logarithmic one for every source (dipoles, chiral p ∥ m, general p + m, all electric- and
   magnetic-quadrupole components, orientation averages), energy conservation 1 to 0.05 nm from
-  lossless interfaces, the energy-balance flag of the logarithmic route, the shift of a chiral
+  lossless interfaces, the absorbed power 1 to 0.05 nm from a gold shell (the accuracy
+  `docs/NUMERICS.md` states), the energy-balance flag of the logarithmic route, the shift of a chiral
   emitter as the weighted sum of its electric and magnetic shifts, and the magnetic quadrupole by
   duality (a dual multilayer gives it the rates of the electric one).
 * `test_shift.py`: the per-order Green's forms of `normalized_terms` and the frequency shift
