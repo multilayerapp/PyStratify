@@ -69,24 +69,27 @@ def _free_dyadic(k, r1, r2):
 
 
 def _angular(L, gamma):
-    """P_l, P_l^1, tau^0, pi^1, tau^1 at cos(gamma), l = 1..L (Bohren-Huffman, no Condon-Shortley phase)."""
+    """P_l, P_l^1, tau^0, pi^1, tau^1 at cos(gamma), l = 1..L (Bohren-Huffman, no Condon-Shortley phase): each
+    (L,) for one angle, (L, G) for an array of G angles (one recurrence in l for all of them)."""
+    gamma = np.asarray(gamma, float)
     ct, st = np.cos(gamma), np.sin(gamma)
-    p = np.zeros(L + 2)
-    p[0], p[1] = 1.0, ct
+    mu = np.atleast_1d(ct)
+    p = np.zeros((L + 2, mu.size))
+    p[0], p[1] = 1.0, mu
     for l in range(1, L + 1):
-        p[l + 1] = ((2 * l + 1) * ct * p[l] - l * p[l - 1]) / (l + 1)
-    d1, d2, _ = (v[1:, 0] for v in _legendre_derivatives(L, np.array([ct])))
-    return p[1 : L + 1], st * d1, -st * d1, d1, ct * d1 - st**2 * d2
+        p[l + 1] = ((2 * l + 1) * mu * p[l] - l * p[l - 1]) / (l + 1)
+    d1, d2, _ = (v[1:] for v in _legendre_derivatives(L, mu))
+    out = p[1 : L + 1], st * d1, -st * d1, d1, ct * d1 - st**2 * d2
+    return out if gamma.ndim else tuple(v[:, 0] for v in out)
 
 
-def _pair_terms(radii, n, mu, k, L, a, b, gamma, series_free=False):
-    """Per-order contributions (L, 3, 3) to (6 pi/(i k_1)) G(r2, r1), rows r, theta, phi at r2 (local frame,
-    r2 at polar angle gamma, azimuth 0), columns local x, y, z dipoles at r1; scattered part (the whole
-    field if r2 is in an outer shell), or the free part as a series with ``series_free``; and their envelope
-    (L,), the same sums with the angular functions replaced by their bounds (|P_l| <= 1, |P_l^1|, |pi_l|,
-    |tau_l| <= l(l+1)/2), which decreases monotonically where the terms oscillate in l."""
+def _pair_radial(radii, n, mu, k, L, a, b, series_free=False):
+    """The factors of the per-order terms that do not depend on the angle between the points: ``val`` and ``der``,
+    each (3 sources, L, 3 families, 2 polarizations), the radial Green's function with the dipole's functionals at
+    r1 and the value, respectively the derivative, taken at r2; and x2 = k r2.  Scattered part (the whole field if
+    r2 is in an outer shell), or the free part as a series with ``series_free``.  They depend on the radii a, b of
+    the two points only, so that one call serves every angular separation at these radii."""
     l = np.arange(1, L + 1)
-    ll = (l * (l + 1)).astype(float)
     sweep = _Sweep(radii, n, mu, k, L)
     t = sweep.at(np.array([a, b]))
     x1, x2 = t["x"][0], t["x"][1]
@@ -124,15 +127,55 @@ def _pair_terms(radii, n, mu, k, L, a, b, gamma, series_free=False):
             else:
                 br = sig1 * g_psi * f_psi + rho2 * sig1 * g_xi * f_psi + rho2 * g_xi * f_xi + rs * g_psi * f_xi
                 out[key] = pref * br / (1 - rs)
+    return out["val"], out["der"], x2  # (3 sources, L, 3 families, 2)
+
+
+def _pair_assemble(val, der, x2, gamma):
+    """Per-order contributions (L, 3, 3) to (6 pi/(i k_1)) G(r2, r1) at the angle gamma between the points, from the
+    radial factors of :func:`_pair_radial`: rows r, theta, phi at r2 (local frame, r2 at polar angle gamma,
+    azimuth 0), columns local x, y, z dipoles at r1."""
+    L = val.shape[1]
+    l = np.arange(1, L + 1)
+    ll = (l * (l + 1)).astype(float)
     tai0, tai1 = (2 * l + 1) / ll, 2 * (2 * l + 1) / ll**2
     P_l, P1_l, tau0, pi1, tau1 = _angular(L, gamma)
-    val, der = out["val"], out["der"]  # (3 sources, L, 3 families, 2)
     terms = np.zeros((L, 3, 3), dtype=complex)
     for j in range(3):
         e_r = tai0 * val[j, :, 0, TM] * ll / x2**2 * P_l + tai1 * val[j, :, 1, TM] * ll / x2**2 * P1_l
         e_t = (tai0 * der[j, :, 0, TM] * tau0 + tai1 * der[j, :, 1, TM] * tau1 + tai1 * val[j, :, 2, TE] * pi1) / x2
         e_p = (-tai0 * val[j, :, 0, TE] * tau0 - tai1 * val[j, :, 1, TE] * tau1 + tai1 * der[j, :, 2, TM] * pi1) / x2
         terms[:, 0, j], terms[:, 1, j], terms[:, 2, j] = 1.5 * e_r, 1.5 * e_t, 1.5 * e_p
+    return terms
+
+
+def _pair_sums(val, der, x2, gammas):
+    """The terms of :func:`_pair_assemble` summed over the orders, for an array of G angles: (G, 3, 3).  The radial
+    factors are the same for every angle; the angular functions of all the angles come from one recurrence in l."""
+    L = val.shape[1]
+    l = np.arange(1, L + 1)
+    ll = (l * (l + 1)).astype(float)
+    tai0, tai1 = (2 * l + 1) / ll, 2 * (2 * l + 1) / ll**2
+    P_l, P1_l, tau0, pi1, tau1 = _angular(L, np.atleast_1d(np.asarray(gammas, float)))  # each (L, G)
+    sums = np.zeros((P_l.shape[1], 3, 3), dtype=complex)
+    for j in range(3):
+        sums[:, 0, j] = (tai0 * val[j, :, 0, TM] * ll / x2**2) @ P_l + (tai1 * val[j, :, 1, TM] * ll / x2**2) @ P1_l
+        sums[:, 1, j] = (
+            (tai0 * der[j, :, 0, TM]) @ tau0 + (tai1 * der[j, :, 1, TM]) @ tau1 + (tai1 * val[j, :, 2, TE]) @ pi1
+        ) / x2
+        sums[:, 2, j] = (
+            -(tai0 * val[j, :, 0, TE]) @ tau0 - (tai1 * val[j, :, 1, TE]) @ tau1 + (tai1 * der[j, :, 2, TM]) @ pi1
+        ) / x2
+    return 1.5 * sums
+
+
+def _pair_envelope(val, der, x2):
+    """Envelope (L,) of the per-order terms: the same sums with the angular functions replaced by their bounds
+    (|P_l| <= 1, |P_l^1|, |pi_l|, |tau_l| <= l(l+1)/2), which decreases monotonically where the terms oscillate in
+    l.  It does not depend on the angle."""
+    L = val.shape[1]
+    l = np.arange(1, L + 1)
+    ll = (l * (l + 1)).astype(float)
+    tai0, tai1 = (2 * l + 1) / ll, 2 * (2 * l + 1) / ll**2
     m, h = np.abs, ll / 2
     env = sum(
         (tai0 * m(val[j, :, 0, TM]) + tai1 * h * m(val[j, :, 1, TM])) * ll / x2**2
@@ -142,7 +185,17 @@ def _pair_terms(radii, n, mu, k, L, a, b, gamma, series_free=False):
         + tai1 * (m(val[j, :, 2, TE]) + m(der[j, :, 2, TM])) * h / x2
         for j in range(3)
     )
-    return terms, 1.5 * env
+    return 1.5 * env
+
+
+def _pair_terms(radii, n, mu, k, L, a, b, gamma, series_free=False):
+    """Per-order contributions (L, 3, 3) to (6 pi/(i k_1)) G(r2, r1), rows r, theta, phi at r2 (local frame,
+    r2 at polar angle gamma, azimuth 0), columns local x, y, z dipoles at r1; scattered part (the whole
+    field if r2 is in an outer shell), or the free part as a series with ``series_free``; and their envelope
+    (L,), the same sums with the angular functions replaced by their bounds (|P_l| <= 1, |P_l^1|, |pi_l|,
+    |tau_l| <= l(l+1)/2), which decreases monotonically where the terms oscillate in l."""
+    val, der, x2 = _pair_radial(radii, n, mu, k, L, a, b, series_free)
+    return _pair_assemble(val, der, x2, gamma), _pair_envelope(val, der, x2)
 
 
 def green_dyadic(radii, n, wavelength, r1, r2, mu=None, l_max=None, tol=1e-12, l_cap=L_CAP) -> GreenDyadic:
