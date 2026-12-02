@@ -3,7 +3,7 @@
 Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/project/pystratify/) and
 [Zenodo](https://doi.org/10.5281/zenodo.23287561) (one DOI per version); `git log` has the full history.
 
-## Unreleased
+## 0.12.2 — the two-point dyadic for an array of points
 
 - **The accuracy of the absorbed power next to a metal is stated as measured** (assurance O13): the docstrings of
   `decay_rates` and `emission_rates` and `docs/NUMERICS.md` gave ~1e-12 at 0.1 nm and ~1e-11 at 0.05 nm from an
