@@ -80,7 +80,6 @@ def test_coinciding_limit_gives_the_rates_and_the_shift():
     assert np.isclose(s[2, 2].imag / 2, rates.shift[0], rtol=1e-9)
 
 
-
 @pytest.mark.parametrize("a, b", emitters.TWO_POINT_CASES)
 def test_two_point_radial_form_against_extended_precision(a, b):
     assert_rows(emitters.two_point_radial_form(a, b))
@@ -130,3 +129,75 @@ def test_interface_conditions(source, mu):
     tangential = (np.eye(3) - np.outer(u, u)) @ (inside - outside)
     assert np.max(np.abs(tangential)) <= 1e-13 * np.max(np.abs(inside))
     assert np.max(np.abs(u @ (eps[2] * inside - eps[3] * outside))) <= 1e-13 * np.max(np.abs(eps[2] * u @ inside))
+
+
+def _on_sphere(rng, radius, m):
+    v = rng.normal(size=(m, 3))
+    return radius * v / np.linalg.norm(v, axis=1)[:, None]
+
+
+@pytest.mark.parametrize(
+    "geometry, r1, radii2, kw",
+    [
+        (SHELL, [0, 0, 56.0], (56.0,), {}),  # one radius, in the shell of the source
+        (SHELL, [3.0, -4.0, 58.0], (56.5, 60.0, 75.0), {}),  # several radii, mixed
+        (SHELL, [5.0, 0, 45.0], (41.0, 56.0, 70.0), {}),  # from the core: its own shell and through the gold
+        (SHELL, [1.0, 2.0, 71.0], (20.0, 45.0, 60.0), {}),  # from the host: reciprocity and its own shell
+        (([40.0, 47.0, 80.0], [1.5, 2.2, 1.0, 1.33], 520.0), [0, 0, 60.0], (20.0, 44.0, 60.0, 90.0),
+         {"mu": [1.0, 1.3, 1.0, 1.0]}),
+        (SHELL, [0, 0, 20.0], (31.0,), {"l_max": 40}),
+    ],
+)  # fmt: skip
+def test_an_array_of_points_is_the_points_one_by_one(geometry, r1, radii2, kw):
+    """``r2`` as an array (M, 3): every dyadic is that of its point alone, within the tolerance of the sum, in the
+    shell of the source, through an interface outwards, and inwards (reciprocity); the points come in no order."""
+    rng = np.random.default_rng(11)
+    r2 = np.vstack([_on_sphere(rng, radius, 5) for radius in radii2])[rng.permutation(5 * len(radii2))]
+    many = ps.green_dyadic(*geometry, r1, r2, **kw)
+    assert many.total.shape == many.scattered.shape == many.free.shape == (len(r2), 3, 3)
+    assert many.orders.shape == many.converged.shape == (len(r2),) and np.all(many.converged)
+    assert np.array_equal(many.r2, r2)
+    for i, point in enumerate(r2):
+        one = ps.green_dyadic(*geometry, r1, point, **kw)
+        assert np.max(np.abs(many.total[i] - one.total)) <= 1e-11 * np.max(np.abs(one.total))
+        assert np.max(np.abs(many.scattered[i] - one.scattered)) <= 1e-11 * np.max(np.abs(one.total))
+        assert np.array_equal(many.free[i], one.free)
+        assert many.orders[i] >= one.orders and np.isclose(many.k, one.k, rtol=1e-15)
+
+
+def test_points_at_one_radius_share_the_radial_computation(monkeypatch):
+    """An arc at one radius, its points built from the radius and an angle, takes one pair of radii through
+    ``_pair_radial``, and two arcs take two; points on the axis through r1 (angles 0 and pi) are included."""
+    import pystratify.pairs as pairs_module
+
+    seen, radial = set(), pairs_module._pair_radial
+
+    def counted(radii, n, mu, k, L, a, b, series_free=False):
+        seen.add((a, b))
+        return radial(radii, n, mu, k, L, a, b, series_free)
+
+    monkeypatch.setattr(pairs_module, "_pair_radial", counted)
+    angles = np.r_[0.0, np.geomspace(1e-3, 3.0, 30), np.pi]
+    arcs = [r * np.c_[np.sin(angles) * np.cos(0.3 * angles), np.sin(angles) * np.sin(0.3 * angles), np.cos(angles)]
+            for r in (56.0, 61.0)]  # fmt: skip
+    r1 = np.array([0, 0, 58.0])
+    many = ps.green_dyadic(*SHELL, r1, np.vstack(arcs))
+    assert len(seen) == 2 and np.all(many.converged)
+    monkeypatch.undo()
+    for i in (0, 7, 31, 32, 50, 63):
+        one = ps.green_dyadic(*SHELL, r1, np.vstack(arcs)[i])
+        assert np.max(np.abs(many.total[i] - one.total)) <= 1e-11 * np.max(np.abs(one.total))
+
+
+def test_array_form_shapes_and_inputs():
+    one = ps.green_dyadic(*SHELL, [0, 0, 56.0], [0, 3.0, 60.0])
+    many = ps.green_dyadic(*SHELL, [0, 0, 56.0], [[0, 3.0, 60.0]])  # (1, 3): an array of one point
+    assert one.total.shape == (3, 3) and isinstance(one.orders, int) and isinstance(one.converged, bool)
+    assert many.total.shape == (1, 3, 3) and np.max(np.abs(many.total[0] - one.total)) <= 1e-11 * np.max(
+        np.abs(one.total)
+    )
+    column = ps.green_dyadic(*SHELL, [0, 0, 56.0], np.array([[0], [3.0], [60.0]]))  # (3, 1) is still one point
+    assert np.array_equal(column.total, one.total)
+    for bad in ([[0, 0, 56.0], [0, 3.0, 60.0]], [[0, 0, 0.0]], np.zeros((0, 3)), [[0, 0, 52.0]]):
+        with pytest.raises(ValueError):  # a point at r1, at the origin, no point, a point in the gold shell
+            ps.green_dyadic(*SHELL, [0, 0, 56.0], bad)

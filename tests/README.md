@@ -115,7 +115,10 @@ pytest
 * `test_pairs.py`: the two-point Green's dyadic (`green_dyadic`): the multipole series of the free
   field against the closed-form free dyadic, reciprocity, the coinciding limit (decay rates and
   shift), the radial two-point forms in one shell and across a gold shell (transmission chain)
-  against mpmath order by order, and the interface conditions approached from either side.
+  against mpmath order by order, and the interface conditions approached from either side; `r2` as an
+  array of points: each dyadic against that of its point alone (in the source's shell, through an
+  interface, by reciprocity, with magnetic shells), one radial computation for the points at one
+  radius, the shapes and the refusals.
 * `test_feibelman.py`: Feibelman d-parameters against the mesoscopic Mie theory of Gonçalves et
   al. (2020), Eqs. (4a) and (13a); the per-order forms of a nanoshell with d-parameters on both
   surfaces against mpmath matrices built from the boundary conditions; energy balance including

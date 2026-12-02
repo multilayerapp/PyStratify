@@ -139,8 +139,8 @@ yet; when they do, the shared form may live under `Problem`.
 | `SpectralDensity` | class | returned by `spectral_density` |
 | `casimir_polder` | function | README row, tested |
 | `CasimirPolder` | class | returned by `casimir_polder` |
-| `green_dyadic` | function | two-point Green's dyadic; README row, tested |
-| `GreenDyadic` | class | returned by `green_dyadic` |
+| `green_dyadic` | function | two-point Green's dyadic, `r2` one point or an array (M, 3) of points; README row, tested |
+| `GreenDyadic` | class | returned by `green_dyadic`: dyadics (3, 3), or (M, 3, 3) with `orders` and `converged` (M,) for an array of points |
 
 ## Legacy
 

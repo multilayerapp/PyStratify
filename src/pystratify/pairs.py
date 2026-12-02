@@ -22,6 +22,11 @@ from the source functionals of an electric dipole at r1 (local frame, r1 on z) a
 fields at r2 of the axial families m = 0, 1e, 1o, with the conventions of :mod:`pystratify.rates`;
 the free part is added in closed form.  Normalization: curl curl G - k^2 G = delta I with k the
 wavenumber of the source's shell, so that (6 pi / k) u.G_s(r, r).u = i g of the decay rates.
+
+Summed over m, the dyadic is five series in l whose radial factors depend on the radii of the two points only and
+whose angular functions (P_l, P_l^1, pi_l, tau_l) depend on the angle between them only.  For an array of points r2
+the points at one radius therefore share one radial computation, and the angular functions of all their angles
+come from one recurrence in l.
 """
 
 from __future__ import annotations
@@ -38,6 +43,12 @@ from .solver import TE, TM
 
 __all__ = ["GreenDyadic", "green_dyadic"]
 
+#: Points r2 whose radii agree to this relative difference share one radial computation: the norm of a point built
+#: from a radius and two angles is that radius to a few units of the last place.
+_SAME_RADIUS = 2e-15
+#: Elements of one array of angular functions (orders times angles) evaluated at a time.
+_ANGULAR_BLOCK = 2_000_000
+
 
 @dataclass(frozen=True)
 class GreenDyadic:
@@ -45,7 +56,8 @@ class GreenDyadic:
     units of the radii; the field of an electric dipole p at r1 is E(r2) = (omega^2 mu_0 mu_1) G p (SI),
     mu_1 that of the shell of r1.  For points in different shells there is no free part (``free`` = 0,
     ``scattered`` = ``total``).  ``k`` is the wavenumber of the shell of r1, ``orders`` the multipoles
-    summed."""
+    summed.  For an array (M, 3) of points r2 the dyadics are (M, 3, 3), and ``orders`` and ``converged`` are
+    (M,), one entry per point."""
 
     r1: np.ndarray
     r2: np.ndarray
@@ -53,8 +65,8 @@ class GreenDyadic:
     scattered: np.ndarray
     free: np.ndarray
     k: float
-    orders: int
-    converged: bool
+    orders: int | np.ndarray
+    converged: bool | np.ndarray
 
 
 def _free_dyadic(k, r1, r2):
@@ -155,16 +167,21 @@ def _pair_sums(val, der, x2, gammas):
     l = np.arange(1, L + 1)
     ll = (l * (l + 1)).astype(float)
     tai0, tai1 = (2 * l + 1) / ll, 2 * (2 * l + 1) / ll**2
-    P_l, P1_l, tau0, pi1, tau1 = _angular(L, np.atleast_1d(np.asarray(gammas, float)))  # each (L, G)
-    sums = np.zeros((P_l.shape[1], 3, 3), dtype=complex)
-    for j in range(3):
-        sums[:, 0, j] = (tai0 * val[j, :, 0, TM] * ll / x2**2) @ P_l + (tai1 * val[j, :, 1, TM] * ll / x2**2) @ P1_l
-        sums[:, 1, j] = (
-            (tai0 * der[j, :, 0, TM]) @ tau0 + (tai1 * der[j, :, 1, TM]) @ tau1 + (tai1 * val[j, :, 2, TE]) @ pi1
-        ) / x2
-        sums[:, 2, j] = (
-            -(tai0 * val[j, :, 0, TE]) @ tau0 - (tai1 * val[j, :, 1, TE]) @ tau1 + (tai1 * der[j, :, 2, TM]) @ pi1
-        ) / x2
+    gammas = np.atleast_1d(np.asarray(gammas, float))
+    sums = np.zeros((gammas.size, 3, 3), dtype=complex)
+    step = max(1, _ANGULAR_BLOCK // L)  # the angular functions are (L, G) arrays: a block of angles at a time
+    for s in range(0, gammas.size, step):
+        P_l, P1_l, tau0, pi1, tau1 = _angular(L, gammas[s : s + step])
+        for j in range(3):
+            sums[s : s + step, 0, j] = (tai0 * val[j, :, 0, TM] * ll / x2**2) @ P_l + (
+                tai1 * val[j, :, 1, TM] * ll / x2**2
+            ) @ P1_l
+            sums[s : s + step, 1, j] = (
+                (tai0 * der[j, :, 0, TM]) @ tau0 + (tai1 * der[j, :, 1, TM]) @ tau1 + (tai1 * val[j, :, 2, TE]) @ pi1
+            ) / x2
+            sums[s : s + step, 2, j] = (
+                -(tai0 * val[j, :, 0, TE]) @ tau0 - (tai1 * val[j, :, 1, TE]) @ tau1 + (tai1 * der[j, :, 2, TM]) @ pi1
+            ) / x2
     return 1.5 * sums
 
 
@@ -198,15 +215,116 @@ def _pair_terms(radii, n, mu, k, L, a, b, gamma, series_free=False):
     return _pair_assemble(val, der, x2, gamma), _pair_envelope(val, der, x2)
 
 
+def _pair_frame(src, fld):
+    """Local axes (rows x, y, z, global coordinates) with ``src`` on z and ``fld`` in the xz-plane, and the angle
+    between the two points."""
+    frame = _local_frame(src)
+    v = frame @ fld
+    phi = np.arctan2(v[1], v[0])
+    turn = np.array([[np.cos(phi), np.sin(phi), 0], [-np.sin(phi), np.cos(phi), 0], [0, 0, 1.0]])
+    frame = turn @ frame
+    return frame, float(np.arccos(np.clip((frame @ fld)[2] / np.linalg.norm(fld), -1, 1)))
+
+
+def _to_global(frame, gamma, kd, summed):
+    """G(fld, src) in global axes from the summed terms (rows r, theta, phi at the field point, columns the local
+    x, y, z at the source), ``kd`` the wavenumber of the source's shell."""
+    ct, st = np.cos(gamma), np.sin(gamma)
+    basis = np.array([[st, ct, 0.0], [0.0, 0.0, 1.0], [ct, -st, 0.0]])  # columns r, theta, phi at the field point
+    g_local = (1j * kd / (6 * np.pi)) * basis @ summed
+    return frame.T @ g_local @ frame
+
+
+def _start_orders(radii, n, wavelength, a, b, d1, d2, tol, l_cap):
+    """Orders to start with for a source at the radius a (shell d1) and a field point at b (shell d2)."""
+    if d1 != d2:  # the whole field: (r</r>)^l
+        q = min(a, b) / max(a, b)
+    else:  # reflections inside (r_in^2/(a b))^l and outside (a b/r_out^2)^l
+        lo, hi = radii[d1 - 1] if d1 else 0.0, radii[d1] if d1 < radii.size else np.inf
+        q = max(a * b / hi**2, lo**2 / (a * b))
+    return int(
+        min(
+            l_cap,
+            max(
+                32,
+                truncation_order(radii[-1], n[-1], wavelength, "near"),
+                orders_needed(max(q, 1e-30) ** 0.5, tol, l_cap),
+            ),
+        )
+    )
+
+
+def _same_radius(shell, b):
+    """Index arrays of the points that lie in one shell at one radius (to :data:`_SAME_RADIUS`)."""
+    order = np.lexsort((b, shell))
+    groups, start = [], 0
+    for j in range(1, order.size + 1):
+        first = order[start]
+        if j == order.size or shell[order[j]] != shell[first] or b[order[j]] - b[first] > _SAME_RADIUS * b[order[j]]:
+            groups.append(order[start:j])
+            start = j
+    return groups
+
+
+def _green_dyadic_points(radii, n, wavelength, r1, r2, mu, l_max, tol, l_cap):
+    """:func:`green_dyadic` for an array (M, 3) of points r2.  The points are grouped by shell and radius; a group
+    takes one radial computation (:func:`_pair_radial`) and one recurrence of the angular functions for all its
+    points, and as many orders as its most demanding point needs."""
+    a, b = np.linalg.norm(r1), np.array([np.linalg.norm(p) for p in r2])
+    if r1.shape != (3,) or not len(r2) or not (a > 0 and np.all(b > 0)) or any(np.allclose(r1, p) for p in r2):
+        raise ValueError("r1 and r2 must be distinct, nonzero 3-vectors")
+    d1, d2 = int(np.searchsorted(radii, a, side="right")), np.searchsorted(radii, b, side="right")
+    shells = np.r_[d1, d2]
+    if np.any(n[shells].imag != 0) or np.any(mu[shells].imag != 0):
+        raise ValueError("the points' shells must be lossless")
+    k = 2 * np.pi * n / wavelength
+    scattered, free = np.zeros((len(r2), 3, 3), complex), np.zeros((len(r2), 3, 3), complex)
+    orders, converged = np.zeros(len(r2), int), np.zeros(len(r2), bool)
+    for idx in _same_radius(d2, b):
+        bg, dg = b[idx[0]], int(d2[idx[0]])
+        swap = d1 > dg  # reciprocity, mu_1 G(r2, r1) = mu_2 G(r1, r2)^T: the source is taken at r2
+        frames = [_pair_frame(r2[i], r1) if swap else _pair_frame(r1, r2[i]) for i in idx]
+        gammas = np.array([gamma for _, gamma in frames])
+        sa, sb, sd, fd = (bg, a, dg, d1) if swap else (a, bg, d1, dg)  # source and field: radii, shells
+        L = int(l_max) if l_max is not None else _start_orders(radii, n, wavelength, sa, sb, sd, fd, tol, l_cap)
+        while True:
+            val, der, x2 = _pair_radial(radii, n, mu, k, L, sa, sb)
+            summed = _pair_sums(val, der, x2, gammas)
+            scale = np.max(np.abs(summed), axis=(1, 2))
+            ok = tail_estimate(_pair_envelope(val, der, x2)[-4:]) <= tol * np.maximum(scale, np.finfo(float).tiny)
+            if l_max is not None or ok.all() or L >= l_cap:
+                break
+            L = min(2 * L, l_cap)
+        kd = k[sd].real
+        f = (mu[dg] / mu[d1]).real
+        for (frame, gamma), sums, i in zip(frames, summed, idx):
+            g = _to_global(frame, gamma, kd, sums)
+            scattered[i] = f * g.T if swap else g
+            if dg == d1:
+                free[i] = _free_dyadic(kd, r1, r2[i])
+        orders[idx], converged[idx] = L, ok
+    return GreenDyadic(
+        r1=r1, r2=r2, total=free + scattered, scattered=scattered, free=free, k=k[d1].real, orders=orders,
+        converged=converged,
+    )  # fmt: skip
+
+
 def green_dyadic(radii, n, wavelength, r1, r2, mu=None, l_max=None, tol=1e-12, l_cap=L_CAP) -> GreenDyadic:
     """Green's dyadic G(r2, r1) between two points (Cartesian, length units of ``radii``) in lossless
     shells, the same or different ones, from the normalized formulation; geometry and materials as in
     :func:`~pystratify.decay_rates`.  ``l_max=None`` sums until the remainder meets ``tol`` relative to
-    the largest element (doubling up to ``l_cap``)."""
+    the largest element (doubling up to ``l_cap``).
+
+    ``r2`` is one point or an array (M, 3) of points, for which the result holds (M, 3, 3) dyadics.  The points of
+    the array that lie at one radius share one radial computation, so that the dyadic along an arc, or over a
+    sphere, costs little more than at one point; each agrees with the dyadic of that point alone within ``tol``."""
     radii = np.atleast_1d(np.asarray(radii, float))
     n = np.atleast_1d(np.asarray(n, complex))
     mu = np.ones(n.size, complex) if mu is None else np.atleast_1d(np.asarray(mu, complex))
-    r1, r2 = np.asarray(r1, float).ravel(), np.asarray(r2, float).ravel()
+    r2 = np.asarray(r2, float)
+    if r2.ndim == 2 and r2.shape[1] == 3:
+        return _green_dyadic_points(radii, n, wavelength, np.asarray(r1, float).ravel(), r2, mu, l_max, tol, l_cap)
+    r1, r2 = np.asarray(r1, float).ravel(), r2.ravel()
     a, b = np.linalg.norm(r1), np.linalg.norm(r2)
     if r1.shape != (3,) or r2.shape != (3,) or not (a > 0 and b > 0) or np.allclose(r1, r2):
         raise ValueError("r1 and r2 must be distinct, nonzero 3-vectors")
@@ -219,30 +337,8 @@ def green_dyadic(radii, n, wavelength, r1, r2, mu=None, l_max=None, tol=1e-12, l
         k1 = 2 * np.pi * n[d1].real / wavelength
         return GreenDyadic(r1, r2, f * g.total.T, f * g.scattered.T, g.free.T, k1, g.orders, g.converged)
     k = 2 * np.pi * n / wavelength
-    frame = _local_frame(r1)
-    v = frame @ r2
-    phi = np.arctan2(v[1], v[0])
-    turn = np.array([[np.cos(phi), np.sin(phi), 0], [-np.sin(phi), np.cos(phi), 0], [0, 0, 1.0]])
-    frame = turn @ frame  # local axes with r1 on z and r2 in the xz-plane
-    gamma = float(np.arccos(np.clip((frame @ r2)[2] / b, -1, 1)))
-    if l_max is not None:
-        L = int(l_max)
-    else:
-        if d1 != d2:  # the whole field: (r</r>)^l
-            q = min(a, b) / max(a, b)
-        else:  # reflections inside (r_in^2/(a b))^l and outside (a b/r_out^2)^l
-            lo, hi = radii[d1 - 1] if d1 else 0.0, radii[d1] if d1 < radii.size else np.inf
-            q = max(a * b / hi**2, lo**2 / (a * b))
-        L = int(
-            min(
-                l_cap,
-                max(
-                    32,
-                    truncation_order(radii[-1], n[-1], wavelength, "near"),
-                    orders_needed(max(q, 1e-30) ** 0.5, tol, l_cap),
-                ),
-            )
-        )
+    frame, gamma = _pair_frame(r1, r2)  # local axes with r1 on z and r2 in the xz-plane
+    L = int(l_max) if l_max is not None else _start_orders(radii, n, wavelength, a, b, d1, d2, tol, l_cap)
     while True:
         terms, env = _pair_terms(radii, n, mu, k, L, a, b, gamma)
         scale = np.max(np.abs(terms.sum(axis=0)))
@@ -251,10 +347,7 @@ def green_dyadic(radii, n, wavelength, r1, r2, mu=None, l_max=None, tol=1e-12, l
             break
         L = min(2 * L, l_cap)
     kd = k[d1].real
-    ct, st = np.cos(gamma), np.sin(gamma)
-    basis = np.array([[st, ct, 0.0], [0.0, 0.0, 1.0], [ct, -st, 0.0]])  # columns r, theta, phi at r2 (local)
-    g_local = (1j * kd / (6 * np.pi)) * basis @ terms.sum(axis=0)
-    scattered = frame.T @ g_local @ frame
+    scattered = _to_global(frame, gamma, kd, terms.sum(axis=0))
     free = _free_dyadic(kd, r1, r2) if d1 == d2 else np.zeros((3, 3), complex)
     return GreenDyadic(
         r1=r1, r2=r2, total=free + scattered, scattered=scattered, free=free, k=kd, orders=L, converged=ok

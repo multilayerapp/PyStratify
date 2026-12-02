@@ -5,6 +5,15 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **`green_dyadic` takes an array of points for `r2`** (provisional API, `docs/API.md` ruling 1): for `r2` of shape
+  (M, 3) the result holds (M, 3, 3) dyadics, and `orders` and `converged` are (M,). Summed over m, the dyadic is five
+  series in l whose radial factors depend on the radii of the two points only and whose angular functions (P_l,
+  P_l^1, π_l, τ_l) depend on the angle between them only. The points of the array that lie at one radius (to 2e-15)
+  therefore share one radial computation and one recurrence of the angular functions, with as many orders as the most
+  demanding of them needs, so that the dyadic along an arc or over a sphere costs little more than at one point. Each
+  dyadic agrees with that of its point alone within `tol`. One point for `r2` returns what it returned, bit for bit
+  (the private `_pair_terms` and `_free_dyadic` keep their results too); an `r2` of shape (1, 3), which was read as
+  one point, is now an array of one point.
 - **Verification's bare-substrate figures read as an ellipsometer and the calculator do**: "Bare substrates: Δ"
   (`benchmarks/pages/films_plane_wave_consistency.py`) drew `planar.ellips`'s transfer-matrix phase, 0° on glass below
   Brewster, while the calculator it opens reports the instrument Δ, 180° there. Both figures now draw
