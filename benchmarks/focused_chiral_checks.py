@@ -253,9 +253,277 @@ FILM_CHECKS = (circular_jones_sign, film_kappa_zero, film_achiral_circular, film
                film_gaussian_fill)
 
 
+# ---------------------------------------------------------------- spheres
+
+SPHERE = ([0.8, 1.4], np.array([1.5 + 0.08j, 1.3 + 0.02j, 1.0]))
+SPHERE_KAPPA = np.array([0.12 + 0.03j, 0.06 + 0.01j, 0])
+LOSSLESS_SPHERE = ([0.8, 1.4], np.array([1.6, 1.35, 1.0]), np.array([0.15, 0.08, 0]))
+SPHERE_LAM = np.array([3.0, 4.5])
+
+
+def sphere_scattered(sol, u_out, u_in, A_in, w_in):
+    """G_sca(u_out) = -(1/2pi) Int [(S2 a_par + S3 a_perp) e_par_s + (S4 a_par + S1 a_perp) e_perp] dOmega' (units
+    2pi/(ik)), the full Bohren-Huffman amplitude matrix of a (chiral) sphere, e_perp = u_out x u_in normalized."""
+    cos = np.clip(u_out @ u_in.T, -1, 1)
+    S1, S2, S3, S4 = (s[0].reshape(cos.shape) for s in ps.amplitude_matrix(sol, np.arccos(cos).ravel()))
+    perp = np.cross(u_out[:, None], u_in[None])
+    perp /= np.linalg.norm(perp, axis=-1, keepdims=True)
+    par_in, par_out = np.cross(u_in[None], perp), np.cross(u_out[:, None], perp)
+    a_par = np.sum(A_in[None] * par_in, -1) * w_in
+    a_perp = np.sum(A_in[None] * perp, -1) * w_in
+    return -(np.einsum("oi,oic->oc", S2 * a_par + S3 * a_perp, par_out)
+             + np.einsum("oi,oic->oc", S4 * a_par + S1 * a_perp, perp)) / (2 * np.pi)
+
+
+def sphere_brute(radii, n, kappa, lam, beam, pol):
+    """{extinction, scattering, detected} of a (chiral) sphere by direct superposition over pupil rays: the beam
+    A(u) written here, the scattered amplitude from S1..S4, and |A + F_sca|^2 summed over the condenser."""
+    sol = ps.solve_chiral(radii, n, kappa, lam)
+    k = 2 * np.pi * n[-1].real / lam
+    ill = (beam.obscuration / n[-1].real, beam.na / n[-1].real)
+    col = tuple(v / n[-1].real for v in beam.collection)
+    offset = np.asarray(beam.offset)
+    rays_in = pupil_rays(*ill, 24, 40, beam.fill)
+    rays_out = pupil_rays(*ill, 24, 40, beam.fill, shift=0.0)
+    u_all, w_all = pupil_rays(0.0, 1.0, 40, 48, shift=0.25)[:2]
+    u_all, w_all = np.concatenate((u_all, u_all * [1, 1, -1])), np.concatenate((w_all, w_all))
+    u_c = pupil_rays(*col, 24, 40, cuts=ill, shift=0.25)[:2]
+
+    def beam_at(rays):
+        u, _, e_t, e_f, a = rays
+        return lambda jones: ray_fields(u, e_t, e_f, a, jones) * np.exp(-1j * k * u @ offset)[:, None]
+
+    def one(jones):
+        u_in, w_in = rays_in[:2]
+        A_in = beam_at(rays_in)(jones)
+        ext = -2 * np.real(np.sum(np.conj(beam_at(rays_out)(jones)) * sphere_scattered(sol, rays_out[0], u_in, A_in, w_in), -1) @ rays_out[1])
+        sca = np.sum(np.abs(sphere_scattered(sol, u_all, u_in, A_in, w_in)) ** 2, -1) @ w_all
+        # the beam inside the condenser: zero outside the illuminated annulus
+        u, w = u_c
+        st = np.hypot(u[:, 0], u[:, 1])
+        inside = (st >= ill[0] - 1e-12) & (st <= ill[1] + 1e-12)
+        e_t = np.stack((u[:, 2] * u[:, 0] / st, u[:, 2] * u[:, 1] / st, -st), -1)
+        e_f = np.stack((-u[:, 1] / st, u[:, 0] / st, 0 * st), -1)
+        a = np.where(inside, np.sqrt(u[:, 2] * pupil_weight(*ill, beam.fill)(st)), 0.0)
+        A_c = ray_fields(u, e_t, e_f, a, jones) * np.exp(-1j * k * u @ offset)[:, None]
+        det = np.sum(np.abs(A_c + sphere_scattered(sol, u, u_in, A_in, w_in)) ** 2, -1) @ w
+        return np.array([ext, sca, det])
+
+    return averaged(pol, one)
+
+
+def sphere_against_superposition():
+    radii, n = SPHERE
+    rows = []
+    for offset, fill in (((0.5, -0.3, 0.2), None), ((0.0, 0.0, 0.3), None), ((0.4, 0.2, 0.0), 0.9)):
+        for pol in ("left", "right", "x"):
+            beam = ps.FocusedBeam(0.6, 0.2, collection_na=0.8, collection_obscuration=0.1, polarization=pol, offset=offset, fill=fill)
+            r = F.focused_spheres(radii, n, 3.0, beam, kappa=SPHERE_KAPPA)
+            b = sphere_brute(radii, n, SPHERE_KAPPA, 3.0, beam, pol)
+            rows.append(close(f"chiral coated sphere, focus {offset}, fill {fill}: against the S1..S4 superposition",
+                              f"{pol}: extinction, scattering, detected", flat(r["extinction"], r["scattering"], r.detected), b, 2e-8, 1e-11))
+    return rows
+
+
+def sphere_kappa_zero():
+    radii, n = SPHERE
+    rows = []
+    for label, kwargs in (("on the axis, z 0.4", dict(offset=(0, 0, 0.4))), ("offset (0.5, -0.3, 0.2)", dict(offset=(0.5, -0.3, 0.2), collection_na=0.8)),
+                          ("Koehler", dict(collection_na=0.7, collection_obscuration=0.3, illumination="kohler", field_stop=25.0))):
+        for pol in ("unpolarized", "x", "y"):
+            beam = ps.FocusedBeam(0.6, 0.2, polarization=pol, **kwargs)
+            old = F.focused_spheres(radii, n, SPHERE_LAM, beam)
+            new = F.focused_spheres(radii, n, SPHERE_LAM, beam, kappa=np.zeros(3))
+            rows.append(close(f"sphere, kappa = 0 through the chiral path: {label}", f"{pol}: extinction, scattering, detected, reference, multipoles",
+                              flat(new["extinction"], new["scattering"], new.detected, new.reference, new.multipoles["extinction"]),
+                              flat(old["extinction"], old["scattering"], old.detected, old.reference, old.multipoles["extinction"]), 1e-12, 1e-15))
+    return rows
+
+
+def sphere_achiral_circular():
+    radii, n = SPHERE
+    rows = []
+    for label, kwargs in (("on the axis", {}), ("offset (0.5, -0.3, 0.2)", dict(offset=(0.5, -0.3, 0.2), collection_na=0.8)),
+                          ("Koehler", dict(illumination="kohler", field_stop=25.0))):
+        r = {p: F.focused_spheres(radii, n, 3.0, ps.FocusedBeam(0.6, 0.2, polarization=p, **kwargs)) for p in ("left", "right", "unpolarized")}
+        name = f"achiral sphere under circular beams, {label}"
+        for p in ("right", "unpolarized"):
+            rows.append(close(name, f"left against {p}: extinction, scattering, detected",
+                              flat(r["left"]["extinction"], r["left"]["scattering"], r["left"].detected),
+                              flat(r[p]["extinction"], r[p]["scattering"], r[p].detected), 1e-12, 1e-15))
+    return rows
+
+
+def sphere_narrow_cone():
+    """NA -> 0: extinction per beam power -> sigma_s |E(0)|^2 (the irradiance at the focus per unit power)."""
+    radii, n = SPHERE
+    hc = ps.helicity_cross_sections(ps.solve_chiral(radii, n, SPHERE_KAPPA, SPHERE_LAM))
+    errors, ratio_errors = [], []
+    for na in (0.04, 0.02):
+        r = {p: F.focused_spheres(radii, n, SPHERE_LAM, ps.FocusedBeam(na, polarization=p), kappa=SPHERE_KAPPA) for p in ("left", "right")}
+        focus = (1 / SPHERE_LAM) ** 2 * F.focal_amplitude((0.0, na)) ** 2
+        errors.append(max(np.max(np.abs(r["left"]["extinction"] / focus / hc.ext[:, 0] - 1)),
+                          np.max(np.abs(r["right"]["extinction"] / focus / hc.ext[:, 1] - 1))))
+        ratio_errors.append(np.max(np.abs(r["left"]["extinction"] / r["right"]["extinction"] / (hc.ext[:, 0] / hc.ext[:, 1]) - 1)))
+    name = "chiral coated sphere as NA -> 0 (lambda 3, 4.5)"
+    return [row(name, "plane-wave |C_ext,+ / C_ext,- - 1| (the dichroism resolved)", np.min(np.abs(hc.ext[:, 0] / hc.ext[:, 1] - 1)), 1e-2, ">="),
+            flag(name, "|extinction / (|E(0)|^2 sigma_s) - 1| falls from NA 0.04 to 0.02", errors[1] < errors[0]),
+            row(name, "|extinction / (|E(0)|^2 sigma_s) - 1| at NA 0.02, both helicities", errors[1], 1e-3),
+            flag(name, "|(ext_left / ext_right) / (C_ext,+ / C_ext,-) - 1| falls from NA 0.04 to 0.02", ratio_errors[1] < ratio_errors[0]),
+            row(name, "|(ext_left / ext_right) / (C_ext,+ / C_ext,-) - 1| at NA 0.02", ratio_errors[1], 2e-4)]
+
+
+def sphere_lossless():
+    radii, n, kappa = LOSSLESS_SPHERE
+    rows = []
+    for offset in ((0, 0, 0), (0.6, -0.4, 0.3)):
+        for pol in ("left", "right", "x"):
+            r = F.focused_spheres(radii, n, SPHERE_LAM, ps.FocusedBeam(0.9, 0.2, collection_na=0.95, polarization=pol, offset=offset), kappa=kappa)
+            rows.append(row(f"lossless chiral sphere, NA 0.9, focus {offset}", f"{pol}: max |absorption| / extinction",
+                            np.abs(r["absorption"]) / r["extinction"], 1e-11))
+    return rows
+
+
+def sphere_symmetries():
+    radii, n = SPHERE
+    offset = np.array([0.5, -0.3, 0.2])
+    mirrored = offset * [1, -1, 1]
+    angle = 1.1
+    rotated = [offset[0] * np.cos(angle) - offset[1] * np.sin(angle), offset[0] * np.sin(angle) + offset[1] * np.cos(angle), offset[2]]
+
+    def run(pol, kappa, where, **kwargs):
+        r = F.focused_spheres(radii, n, SPHERE_LAM, ps.FocusedBeam(0.6, 0.2, collection_na=0.8, polarization=pol, offset=tuple(where), **kwargs), kappa=kappa)
+        return flat(r["extinction"], r["scattering"], r.detected)
+
+    rows = []
+    for a, b in (("left", "right"), ("right", "left")):
+        rows.append(close("chiral sphere: kappa -> -kappa, focus (0.5, -0.3, 0.2) mirrored to (0.5, 0.3, 0.2)",
+                          f"{a}(kappa) against {b}(-kappa): extinction, scattering, detected",
+                          run(a, SPHERE_KAPPA, offset), run(b, -SPHERE_KAPPA, mirrored), 1e-11, 1e-15))
+        rows.append(close("chiral sphere: kappa -> -kappa on the axis", f"{a}(kappa) against {b}(-kappa)",
+                          run(a, SPHERE_KAPPA, (0, 0, 0.3)), run(b, -SPHERE_KAPPA, (0, 0, 0.3)), 1e-12, 1e-15))
+        rows.append(close("chiral sphere: the focus (0.5, -0.3, 0.2) rotated by 1.1 rad about the beam axis",
+                          f"{a}: extinction, scattering, detected", run(a, SPHERE_KAPPA, rotated), run(a, SPHERE_KAPPA, offset), 1e-11, 1e-15))
+    left, right = run("left", SPHERE_KAPPA, offset), run("right", SPHERE_KAPPA, offset)
+    rows.append(row("chiral sphere, focus (0.5, -0.3, 0.2)", "|left - right| / |left| (the dichroism resolved)",
+                    np.min(np.abs(left - right) / np.abs(left)), 1e-3, ">="))
+    return rows
+
+
+def sphere_koehler_closed_form():
+    """Koehler: each pupil direction a plane wave of the pupil's helicity (half of each for a linear pupil) filling
+    the field stop G; with the aplanatic weighting a cross section enters as sigma 2 pi (cos t1 - cos t2) / (G pi
+    (s2^2 - s1^2))."""
+    radii, n = SPHERE
+    D = 25.0
+    s1, s2 = 0.2, 0.6
+    factor = 2 * np.pi * (np.sqrt(1 - s1 ** 2) - np.sqrt(1 - s2 ** 2)) / (np.pi * D * D / 4 * np.pi * (s2 ** 2 - s1 ** 2))
+    hc = ps.helicity_cross_sections(ps.solve_chiral(radii, n, SPHERE_KAPPA, SPHERE_LAM))
+    rows = []
+    expected = {"left": (hc.ext[:, 0], hc.sca[:, 0]), "right": (hc.ext[:, 1], hc.sca[:, 1]),
+                "x": (hc.ext.mean(1), hc.sca.mean(1)), "unpolarized": (hc.ext.mean(1), hc.sca.mean(1))}
+    for pol in POLS:
+        r = F.focused_spheres(radii, n, SPHERE_LAM, ps.FocusedBeam(s2, s1, collection_na=0.7, collection_obscuration=0.3, illumination="kohler",
+                                                                    field_stop=D, polarization=pol), kappa=SPHERE_KAPPA)
+        rows.append(close("chiral sphere, Koehler (field stop 25 um): closed form from helicity_cross_sections",
+                          f"{pol}: extinction, scattering", flat(r["extinction"], r["scattering"]), flat(*expected[pol]) * factor, 1e-12, 1e-16))
+    return rows
+
+
+def sphere_koehler_detected():
+    """Koehler detected power against an explicit cone of plane waves (one azimuth, by symmetry; helicity s), the
+    scattering that lands in the condenser summed from S1..S4 on a 2-D grid."""
+    radii, n = SPHERE
+    lam, D = 3.0, 25.0
+    sol = ps.solve_chiral(radii, n, SPHERE_KAPPA, lam)
+    hc = ps.helicity_cross_sections(sol)
+    k = 2 * np.pi / lam
+    G = np.pi * D * D / 4
+    ill, col = (0.2, 0.6), (0.3, 0.7)
+    u_in, w_in, e_t, e_f, a = pupil_rays(*ill, 30, 1, cuts=col)
+    dP = a ** 2 * w_in  # power per direction, all azimuths
+    irradiance = dP / (G * u_in[:, 2])
+    u_c, w_c = pupil_rays(*col, 30, 64, cuts=ill)[:2]
+    st = np.hypot(u_in[:, 0], u_in[:, 1])
+    seen = (st >= col[0]) & (st <= col[1])
+    rows = []
+    for pol, s, c in (("left", 1, 0), ("right", -1, 1)):
+        landed = []
+        for ui, et, ef in zip(u_in, e_t, e_f):
+            A = (et + 1j * s * ef)[None] / np.sqrt(2)
+            F_ = sphere_scattered(sol, u_c, ui[None], A, np.ones(1)) * (-2j * np.pi / k)  # the plane wave's own far field
+            landed.append(np.sum(np.abs(F_) ** 2, -1) @ w_c)
+        detected = np.sum(dP * seen) - hc.ext[0, c] * np.sum(irradiance * seen) + np.sum(irradiance * np.array(landed))
+        r = F.focused_spheres(radii, n, lam, ps.FocusedBeam(0.6, 0.2, collection_na=0.7, collection_obscuration=0.3, illumination="kohler",
+                                                             field_stop=D, polarization=pol), kappa=SPHERE_KAPPA)
+        rows.append(close("chiral sphere, Koehler: detected against a plane-wave cone with S1..S4", pol, r.detected, detected, 1e-9, 1e-12))
+    return rows
+
+
+SPHERE_CHECKS = (sphere_kappa_zero, sphere_achiral_circular, sphere_against_superposition, sphere_narrow_cone, sphere_lossless,
+                 sphere_symmetries, sphere_koehler_closed_form, sphere_koehler_detected)
+
+
+# ---------------------------------------------------------------- the Gaussian fill
+
+def fill_unit_power():
+    rows = []
+    for s1, s2 in ((0.0, 0.5), (0.2, 0.6), (0.35, 0.95)):
+        for fill in (0.3, 1.0, 3.0):
+            power = 2 * np.pi * quad(lambda x: F._pupil_amplitude(x, s1, s2, fill) ** 2, np.sqrt(1 - s2 * s2), np.sqrt(1 - s1 * s1),
+                                     epsabs=0, epsrel=1e-13)[0]
+            rows.append(close("Gaussian-filled pupil: Int |A|^2 dOmega over the annulus (scipy quad)", f"sines {s1}-{s2}, fill {fill}", power, 1, 1e-12, 0))
+    a, b = F._pupil_amplitude(0.9, 0.2, 0.6, 1e3), F.aplanatic_amplitude(0.9, 0.2, 0.6)
+    rows.append(close("Gaussian-filled pupil", "fill 1000 against the uniform amplitude at cos t = 0.9", a, b, 1e-6, 0))
+    return rows
+
+
+def fill_wide_is_uniform():
+    radii, n = SPHERE
+    rows = []
+    for offset in ((0, 0, 0.3), (0.5, -0.3, 0.2)):
+        wide = F.focused_spheres(radii, n, SPHERE_LAM, ps.FocusedBeam(0.6, 0.2, collection_na=0.8, polarization="x", offset=offset, fill=50.0))
+        uniform = F.focused_spheres(radii, n, SPHERE_LAM, ps.FocusedBeam(0.6, 0.2, collection_na=0.8, polarization="x", offset=offset))
+        rows.append(close(f"sphere, focus {offset}: Gaussian fill 50 against the uniform pupil", "extinction, scattering, detected",
+                          flat(wide["extinction"], wide["scattering"], wide.detected), flat(uniform["extinction"], uniform["scattering"], uniform.detected), 1e-3, 0))
+    return rows
+
+
+def fill_beam_coefficients():
+    """An on-axis achiral sphere under a Gaussian-filled x pupil: alpha_lm, beta_lm projected here from the pupil
+    field on a 2-D grid onto X_lm, Z_lm = u x X_lm (every m), P_ext = -4 Re sum (T_TE |alpha|^2 + T_TM |beta|^2)."""
+    radii, n = SPHERE
+    lam, z = 3.0, 0.3
+    sol = ps.solve(radii, n, lam)
+    k = 2 * np.pi / lam
+    rows = []
+    for fill in (0.5, 1.2):
+        u, w, e_t, e_f, a = pupil_rays(0.2, 0.6, 40, 16, fill)
+        A = ray_fields(u, e_t, e_f, a, (1.0, 0.0)) * np.exp(-1j * k * z * u[:, 2])[:, None]
+        phi = np.arctan2(u[:, 1], u[:, 0])
+        L = sol.orders.size
+        ext = sca = 0.0
+        for m, P, pi, tau in F.vector_harmonics(L, u[:, 2]):
+            for l in range(max(1, abs(m)), L + 1):
+                norm = np.exp(1j * m * phi) / np.sqrt(2 * np.pi * l * (l + 1))
+                X = norm[:, None] * (-pi[l][:, None] * e_t - 1j * tau[l][:, None] * e_f)
+                Z = np.cross(u, X)
+                alpha, beta = np.sum(np.conj(X) * A, -1) @ w, np.sum(np.conj(Z) * A, -1) @ w
+                tm, te = sol.t[0, 0, l - 1], sol.t[1, 0, l - 1]
+                ext += -4 * np.real(te * abs(alpha) ** 2 + tm * abs(beta) ** 2)
+                sca += 4 * (abs(te * alpha) ** 2 + abs(tm * beta) ** 2)
+        r = F.focused_spheres(radii, n, lam, ps.FocusedBeam(0.6, 0.2, polarization="x", offset=(0, 0, z), fill=fill))
+        rows.append(close(f"achiral sphere on the axis, Gaussian fill {fill}: brute-force beam coefficients", "extinction, scattering",
+                          flat(r["extinction"], r["scattering"]), [ext, sca], 1e-10, 1e-14))
+    return rows
+
+
+FILL_CHECKS = (fill_unit_power, fill_wide_is_uniform, fill_beam_coefficients)
+
+
 def all_rows():
     rows = []
-    for check in FILM_CHECKS:
+    for check in FILM_CHECKS + SPHERE_CHECKS + FILL_CHECKS:
         rows += check()
     return rows
 

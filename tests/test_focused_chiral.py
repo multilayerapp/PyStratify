@@ -44,3 +44,23 @@ def test_film_refusals():
         F.focused_films(n, d, 0.6, beam, kappa=[0.01, 0, 0, 0])
     r = F.focused_films(n, d, 0.6, beam, kappa=[0, 0.01, 0, 0])
     assert np.all(np.isnan(r["layer_absorptance"])) and np.isfinite(r["absorptance"])
+
+
+@pytest.mark.parametrize("check", checks.SPHERE_CHECKS, ids=lambda c: c.__name__)
+def test_spheres(check):
+    assert_rows(check())
+
+
+@pytest.mark.parametrize("check", checks.FILL_CHECKS, ids=lambda c: c.__name__)
+def test_gaussian_fill(check):
+    assert_rows(check())
+
+
+def test_sphere_refusals_and_shapes():
+    radii, n = checks.SPHERE
+    with pytest.raises(ValueError, match="scalar"):
+        F.focused_spheres(radii, n, 3.0, ps.FocusedBeam(0.5, model="scalar"), kappa=checks.SPHERE_KAPPA)
+    beams = [ps.FocusedBeam(0.5, 0.2, polarization=p) for p in ("left", "right")] + [ps.FocusedBeam(0.5, 0.2, offset=(0.3, 0, 0))]
+    r = F.focused_spheres(radii, n, [3.0, 4.0], beams, kappa=checks.SPHERE_KAPPA)
+    assert r.detected.shape == (3, 2) and r.multipoles["extinction"].shape[:3] == (3, 2, 2)
+    assert np.allclose(r.multipoles["extinction"].sum(axis=(-2, -1)), r["extinction"], rtol=1e-12)

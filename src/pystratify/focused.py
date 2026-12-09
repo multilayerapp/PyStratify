@@ -498,10 +498,11 @@ def monopole_coefficient(radii, n, wavelength):
     return (y * np.sin(kh * R) - kh * np.cos(kh * R)) / ((kh + 1j * y) * np.exp(1j * kh * R))
 
 
-def _sphere_axis(t, k, orders, illumination, collection, z):
+def _sphere_axis(t, k, orders, illumination, collection, z, fill=None):
     """On-axis (offset only along z) vector beam: m = +-1, Bohren-Huffman pi_l + tau_l.
 
-    t (2, W, L) TM/TE; k (W,); illumination/collection (s1, s2). Returns fractions per wavelength.
+    t (2, W, L) TM/TE; k (W,); illumination/collection (s1, s2); fill the Gaussian filling factor (None: uniform).
+    Returns fractions per wavelength.
     """
     from .farfield import angular_functions
 
@@ -513,7 +514,7 @@ def _sphere_axis(t, k, orders, illumination, collection, z):
 
     def incident(x):
         inside = (x >= x1) & (x <= x2)
-        return np.where(inside, aplanatic_amplitude(x, s1, s2), 0.0)[None] * np.exp(-1j * np.outer(k * z, x))
+        return np.where(inside, _pupil_amplitude(x, s1, s2, fill), 0.0)[None] * np.exp(-1j * np.outer(k * z, x))
 
     x, w = _nodes(x1, x2, L + 40 + spread * (x2 - x1))
     pi, tau = angular_functions(orders, np.arccos(x))
@@ -542,13 +543,13 @@ def _pupil_grid(s1, s2, count_theta, count_phi):
     return x, w, phi
 
 
-def _beam_spectrum(x, phi, k, offset, illumination, jones, scalar):
+def _beam_spectrum(x, phi, k, offset, illumination, jones, scalar, fill=None):
     """Azimuthal Fourier coefficients Int A exp(-i m f) df of the beam on directions cos t = x:
     shape (W, components, len(x), len(phi)) in FFT order (components: (A_t, A_f) or (U,))."""
     s1, s2 = illumination
     sin = np.sqrt(1 - x * x)
     inside = (x >= np.sqrt(1 - s2 * s2)) & (x <= np.sqrt(1 - s1 * s1))
-    a = np.where(inside, aplanatic_amplitude(x, s1, s2), 0.0)[:, None]
+    a = np.where(inside, _pupil_amplitude(x, s1, s2, fill), 0.0)[:, None]
     cp, sp = np.cos(phi)[None], np.sin(phi)[None]
     projection = sin[:, None] * (cp * offset[0] + sp * offset[1]) + x[:, None] * offset[2]
     phase = np.exp(-1j * k[:, None, None] * projection[None])  # (W, X, F)
@@ -560,8 +561,13 @@ def _beam_spectrum(x, phi, k, offset, illumination, jones, scalar):
     return 2 * np.pi * np.fft.fft(fields, axis=-1) / phi.size
 
 
-def _sphere_general(t, k, orders, illumination, collection, offset, jones, scalar, t0=None):
-    """Any focus offset: every m, coefficients by pupil quadrature with an FFT in azimuth."""
+def _sphere_general(t, k, orders, illumination, collection, offset, jones, scalar, t0=None, fill=None, matrix=None):
+    """Any focus offset: every m, coefficients by pupil quadrature with an FFT in azimuth.
+
+    ``matrix`` (W, L, 2, 2): a (TM, TE)-coupled T block (a chiral sphere), which replaces ``t``. In the multipole
+    basis it acts on w = (beta, i alpha): helicity s is beta = i s alpha (i u x A = s A), i.e. w ~ (1, s), the
+    (TM, TE) helicity vector of pystratify.chiral; the outgoing coefficients are (beta, alpha) = 2 (w0, -i w1)
+    with w = T w_in."""
     s1, s2 = illumination
     c1, c2 = collection
     L = orders.size
@@ -576,8 +582,8 @@ def _sphere_general(t, k, orders, illumination, collection, offset, jones, scala
     pieces = [_nodes(a, b, L + 40 + spread * (b - a)) for a, b in cuts]
     xc = np.concatenate([p[0] for p in pieces]) if pieces else np.zeros(0)
     wc = np.concatenate([p[1] for p in pieces]) if pieces else np.zeros(0)
-    spectrum = _beam_spectrum(x, phi, k, offset, illumination, jones, scalar)
-    seen = _beam_spectrum(xc, phi, k, offset, illumination, jones, scalar) / (2 * np.pi)  # A's own Fourier series
+    spectrum = _beam_spectrum(x, phi, k, offset, illumination, jones, scalar, fill)
+    seen = _beam_spectrum(xc, phi, k, offset, illumination, jones, scalar, fill) / (2 * np.pi)  # A's own Fourier series
     W = k.size
     degree = L
     l = np.arange(degree + 1)
@@ -596,6 +602,31 @@ def _sphere_general(t, k, orders, illumination, collection, offset, jones, scala
                 g = 2 * (tl * alpha) @ Pc / np.sqrt(2 * np.pi)
                 before = np.abs(seen[:, 0, :, col]) ** 2
                 detected += 2 * np.pi * ((np.abs(seen[:, 0, :, col] + g) ** 2 - before) @ wc)
+    elif matrix is not None:
+        T = np.concatenate((np.zeros((W, 1, 2, 2)), matrix), axis=1)  # (W, L + 1, 2, 2), l = 0 empty
+        with np.errstate(divide="ignore"):
+            scale = np.where(l > 0, 1 / np.sqrt(2 * np.pi * l * (l + 1.0)), 0.0)
+        for m, _, pi, tau in vector_harmonics(degree, np.concatenate((x, xc))):
+            pi_i, tau_i, pi_c, tau_c = pi[:, :x.size], tau[:, :x.size], pi[:, x.size:], tau[:, x.size:]
+            col = m % count_phi
+            a_t, a_f = spectrum[:, 0, :, col] * w, spectrum[:, 1, :, col] * w
+            alpha = (-(a_t @ pi_i.T) + 1j * (a_f @ tau_i.T)) * scale
+            beta = (-1j * (a_t @ tau_i.T) - (a_f @ pi_i.T)) * scale
+            w0, w1 = beta, 1j * alpha
+            o0 = T[..., 0, 0] * w0 + T[..., 0, 1] * w1
+            o1 = T[..., 1, 0] * w0 + T[..., 1, 1] * w1
+            ext[:, 0] += -4 * np.real(np.conj(w0) * o0)
+            ext[:, 1] += -4 * np.real(np.conj(w1) * o1)
+            sca[:, 0] += 4 * np.abs(o0) ** 2
+            sca[:, 1] += 4 * np.abs(o1) ** 2
+            if xc.size:
+                ea, mb = -1j * o1 * scale, o0 * scale
+                g_t = 2 * (-(ea @ pi_c) + 1j * (mb @ tau_c))
+                g_f = 2 * (-1j * (ea @ tau_c) - (mb @ pi_c))
+                before = np.abs(seen[:, 0, :, col]) ** 2 + np.abs(seen[:, 1, :, col]) ** 2
+                after = np.abs(seen[:, 0, :, col] + g_t) ** 2 + np.abs(seen[:, 1, :, col] + g_f) ** 2
+                detected += 2 * np.pi * ((after - before) @ wc)
+        ext, sca = ext[..., 1:], sca[..., 1:]
     else:
         tm = np.concatenate((np.zeros((W, 1)), t[0]), axis=1)
         te = np.concatenate((np.zeros((W, 1)), t[1]), axis=1)
@@ -674,7 +705,67 @@ def _phase_legendre(sol):
     return (phase * ws) @ legendre.legvander(xs, degree) * (2 * np.arange(degree + 1) + 1) / 2
 
 
-def focused_spheres(radii, n, wavelength, beams, *, l_max=None):
+def _helicity_blocks(t, matrix):
+    """{s: (2, W, L)} effective (TM, TE) diagonals of helicity s: under a beam of one helicity s (on the axis, or a
+    plane wave, whose multipoles all have w ~ (1, s)) a sphere of T-matrix T scatters as an achiral one of
+    diagonal (T00 + s T01, T11 + s T10); T (TM, TE) = ``matrix`` (W, L, 2, 2), or the achiral ``t`` (2, W, L)."""
+    if matrix is None:
+        return {1: t, -1: t}
+    return {s: np.stack((matrix[..., 0, 0] + s * matrix[..., 0, 1], matrix[..., 1, 1] + s * matrix[..., 1, 0]))
+            for s in (1, -1)}
+
+
+def _plane_wave_t(t, k, orders):
+    """Cross sections (as farfield.cross_sections) and the Legendre coefficients of dsigma/dOmega (as
+    _phase_legendre) of a plane wave on a sphere of diagonal (TM, TE) t (2, W, L), host wavenumber k (W,)."""
+    from numpy.polynomial import legendre
+    from .farfield import angular_functions
+
+    l = orders
+    kk = k[:, None, None]
+    tw = np.moveaxis(t, 0, 1)  # (W, 2, L)
+    weight = 2 * np.pi * (2 * l + 1) / kk
+    sca = weight / kk * np.abs(tw) ** 2
+    ext = -weight * (tw / kk).real
+    degree = 2 * l.size
+    xs, ws = _gauss(degree + 2)
+    pi, tau = angular_functions(l, np.arccos(xs))
+    w = (2 * l + 1) / (l * (l + 1.0))
+    tm, te = t[0] * w, t[1] * w
+    s1, s2 = -(tm @ pi + te @ tau), -(tm @ tau + te @ pi)
+    phase = (np.abs(s1) ** 2 + np.abs(s2) ** 2) / (2 * k[:, None] ** 2)
+    coefficients = (phase * ws) @ legendre.legvander(xs, degree) * (2 * np.arange(degree + 1) + 1) / 2
+    return dict(ext=ext.sum(axis=(1, 2)), ext_by_order=ext, sca_by_order=sca), coefficients
+
+
+def _sphere_part_general(beam, t, matrix, t0, k, orders, illumination, collection):
+    """One beam on the wavelengths at hand (one host) with chiral shells (``matrix``), a circular pupil or the
+    Gaussian fill. Koehler and on-axis beams split into their helicities (incoherent: their m or their cross terms
+    cancel over the full azimuth), each an achiral sphere of _helicity_blocks; an offset beam is coupled in full."""
+    if beam.illumination == "kohler":
+        blocks, part = _helicity_blocks(t, matrix), None
+        for weight, s in _helicity_weights(beam):
+            cs, phase = _plane_wave_t(blocks[s], k, orders)
+            one = _sphere_kohler(cs, phase, k, beam, illumination, collection)
+            part = {key: weight * value + (0 if part is None else part[key]) for key, value in one.items()}
+        return part
+    if beam.model == "scalar":
+        return _sphere_general(t, k, orders, illumination, collection, beam.offset, None, True, t0, fill=beam.fill)
+    if beam.offset[0] == 0 and beam.offset[1] == 0:
+        blocks, part = _helicity_blocks(t, matrix), None
+        for weight, s in _helicity_weights(beam):
+            one = _sphere_axis(blocks[s], k, orders, illumination, collection, beam.offset[2], fill=beam.fill)
+            part = {key: weight * value + (0 if part is None else part[key]) for key, value in one.items()}
+        return part
+    part = None
+    for weight, jones in _jones(beam):
+        one = _sphere_general(t, k, orders, illumination, collection, beam.offset, jones, False, fill=beam.fill,
+                              matrix=matrix)
+        part = {key: weight * value + (0 if part is None else part[key]) for key, value in one.items()}
+    return part
+
+
+def focused_spheres(radii, n, wavelength, beams, *, l_max=None, kappa=None):
     """A focused beam on a multilayered sphere in a lossless host, batched over wavelengths.
 
     ``radii``, ``n`` ((N + 1,) or (W, N + 1), host last) as :func:`~pystratify.solve`;
@@ -682,6 +773,12 @@ def focused_spheres(radii, n, wavelength, beams, *, l_max=None):
     with ``extinction``, ``scattering`` and ``absorption`` (fractions of the beam power;
     Koehler: of the power through the field stop) and ``multipoles['extinction'|
     'scattering']`` per (TM, TE) order, (B, W, 2, L) (scalar: (B, W, 1, L + 1) from l = 0).
+
+    ``kappa`` ((N + 1,) or (W, N + 1), host 0): chiral shells, solved by :func:`~pystratify.solve_chiral`; the
+    multipole shares are then those of the (TM, TE) channels of w = (beta, i alpha) in and T w out. The scalar
+    model has no polarization and is refused with ``kappa``. Circular pupils and the Gaussian fill work with
+    either. A circular or a linear on-axis or Koehler beam splits into its helicities incoherently, so on the
+    axis and in Koehler illumination x = y = unpolarized = (left + right) / 2.
     """
     from .solver import solve
 
@@ -692,12 +789,24 @@ def focused_spheres(radii, n, wavelength, beams, *, l_max=None):
     for beam in beams:
         for row in n:
             check_focused("spheres", row, beam)
-    sol = solve(radii, n, wavelength, l_max=l_max)
-    t = sol.t  # (2, W, L): TM, TE
+    matrix = None
+    if kappa is not None:
+        from .chiral import solve_chiral
+        if any(b.model == "scalar" for b in beams):
+            raise ValueError("the scalar model has no polarization: chiral spheres need the vector model")
+        sol = solve_chiral(radii, n, _per_wavelength(kappa, wavelength.size, radii.size + 1), wavelength, l_max=l_max)
+        matrix, t = sol.t_matrix, None  # (W, L, 2, 2)
+    else:
+        sol = solve(radii, n, wavelength, l_max=l_max)
+        t = sol.t  # (2, W, L): TM, TE
     hosts = n[:, -1].real
     t0 = monopole_coefficient(radii, n, wavelength) if any(b.model == "scalar" for b in beams) else None
+
+    def general(beam):
+        return kappa is not None or _circular(beam) or beam.fill is not None
+
     kohler = None
-    if any(b.illumination == "kohler" for b in beams):
+    if any(b.illumination == "kohler" and not general(b) for b in beams):
         from .farfield import cross_sections
         plane = cross_sections(sol)
         kohler = dict(ext=plane.ext, ext_by_order=plane.ext_by_order, sca_by_order=plane.sca_by_order), _phase_legendre(sol)
@@ -709,7 +818,11 @@ def focused_spheres(radii, n, wavelength, beams, *, l_max=None):
             k = 2 * np.pi * host / wavelength[chosen]
             illumination = (beam.obscuration / host, beam.na / host)
             collection = tuple(v / host for v in beam.collection)
-            if beam.illumination == "kohler":
+            if general(beam):
+                part = _sphere_part_general(beam, None if t is None else t[:, chosen],
+                                            None if matrix is None else matrix[chosen],
+                                            None if t0 is None else t0[chosen], k, sol.orders, illumination, collection)
+            elif beam.illumination == "kohler":
                 cs = {key: value[chosen] for key, value in kohler[0].items()}
                 part = _sphere_kohler(cs, kohler[1][chosen], k, beam, illumination, collection)
             elif beam.model == "scalar":
@@ -1028,6 +1141,8 @@ class FocusedField:
 
 
 def _field_jones(beam):
+    if _circular(beam) or beam.fill is not None:
+        raise NotImplementedError("the focused near fields take the uniformly filled x, y or unpolarized pupil")
     pols = {"x": [(1.0, 0.0)], "y": [(0.0, 1.0)]}.get(beam.polarization, [(1.0, 0.0), (0.0, 1.0)])
     return pols, tuple("x" if j[0] else "y" for j in pols)
 
