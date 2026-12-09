@@ -30,7 +30,7 @@ class PointDipole:
 
 @dataclass(frozen=True)
 class FocusedBeam:
-    """A beam focused by an aplanatic objective with a uniformly filled annular pupil.
+    """A beam focused by an aplanatic objective with an annular pupil, filled uniformly or by a Gaussian.
 
     ``na`` is n sin(theta) of the objective in the ambient (films) or host (cylinders,
     spheres) medium and ``obscuration`` that of its central obstruction: 0 is a refractive
@@ -41,9 +41,15 @@ class FocusedBeam:
     direction an independent plane wave filling a field stop of diameter ``field_stop``).
     ``model`` ``"scalar"`` is the corrected scalar theory of the coherent cylinder and
     sphere spot. ``polarization`` is the pupil's: ``"unpolarized"``, ``"x"`` or ``"y"``
-    (a cylinder's axis is y). ``offset`` is the focus (x, y, z) relative to the sphere
-    centre, the cylinder axis or, for films, the first interface (z is depth into the
-    stack); coherent only. See :mod:`pystratify.focused`.
+    (a cylinder's axis is y), or circular, ``"left"`` (helicity +1, the pupil Jones vector
+    (1, i)/sqrt 2) or ``"right"`` (helicity -1, (1, -i)/sqrt 2); every pupil ray of a
+    circular pupil is a plane wave of that helicity (vector model only). ``fill`` is the
+    Gaussian filling factor f0 = w0 / (f sin(theta_max)) of a coherent beam (Novotny and
+    Hecht, Principles of Nano-Optics, ch. 3): the aplanatic amplitude times
+    exp(-sin^2(theta) / (f0^2 sin^2(theta_max))), renormalised to unit power through the
+    annulus; None is the uniformly filled pupil. ``offset`` is the focus (x, y, z) relative
+    to the sphere centre, the cylinder axis or, for films, the first interface (z is depth
+    into the stack); coherent only. See :mod:`pystratify.focused`.
     """
 
     na: float
@@ -54,8 +60,9 @@ class FocusedBeam:
     illumination: Literal["coherent", "kohler"] = "coherent"
     field_stop: float | None = None
     model: Literal["vector", "scalar"] = "vector"
-    polarization: Literal["unpolarized", "x", "y"] = "unpolarized"
+    polarization: Literal["unpolarized", "x", "y", "left", "right"] = "unpolarized"
     offset: tuple = (0.0, 0.0, 0.0)
+    fill: float | None = None
     kind: str = field(default="focused", init=False)
 
     def __post_init__(self):
@@ -73,8 +80,16 @@ class FocusedBeam:
             raise ValueError("illumination is coherent or kohler")
         if self.model not in ("vector", "scalar"):
             raise ValueError("model is vector or scalar")
-        if self.polarization not in ("unpolarized", "x", "y"):
-            raise ValueError("pupil polarization is unpolarized, x or y")
+        if self.polarization not in ("unpolarized", "x", "y", "left", "right"):
+            raise ValueError("pupil polarization is unpolarized, x, y, left or right")
+        if self.model == "scalar" and self.polarization in ("left", "right"):
+            raise ValueError("the scalar model has no polarization: a circular pupil needs the vector model")
+        if self.fill is not None:
+            if isinstance(self.fill, bool) or not np.isfinite(self.fill) or self.fill <= 0:
+                raise ValueError("the Gaussian filling factor must be positive and finite")
+            if self.illumination != "coherent":
+                raise ValueError("a Gaussian pupil filling applies to coherent illumination only")
+            object.__setattr__(self, "fill", float(self.fill))
         offset = np.asarray(self.offset, float)
         if offset.shape != (3,) or not np.all(np.isfinite(offset)):
             raise ValueError("offset is a finite (x, y, z) focus position")

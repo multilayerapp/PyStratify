@@ -107,15 +107,58 @@ def _beams(beams):
     return beams, False
 
 
+#: pupil Jones vectors (jx, jy) of the circular pupils: every pupil ray is then a plane wave of helicity +1
+#: ("left") or -1 ("right"), the convention of pystratify.chiral (established in benchmarks/focused_chiral_checks.py)
+_CIRCULAR = {"left": (np.sqrt(0.5), 1j * np.sqrt(0.5)), "right": (np.sqrt(0.5), -1j * np.sqrt(0.5))}
+_HELICITY = {"left": 1, "right": -1}
+
+
 def _jones(beam):
     """(weight, (jx, jy)) of the pupil polarizations averaged."""
-    return {"x": [(1.0, (1.0, 0.0))], "y": [(1.0, (0.0, 1.0))]}.get(
-        beam.polarization, [(0.5, (1.0, 0.0)), (0.5, (0.0, 1.0))])
+    return {"x": [(1.0, (1.0, 0.0))], "y": [(1.0, (0.0, 1.0))], "left": [(1.0, _CIRCULAR["left"])],
+            "right": [(1.0, _CIRCULAR["right"])]}.get(beam.polarization, [(0.5, (1.0, 0.0)), (0.5, (0.0, 1.0))])
+
+
+def _helicity_weights(beam):
+    """((weight, helicity), ...) of a pupil whose rays mix the helicities incoherently: a circular pupil is one
+    helicity; a linear or unpolarized one, over a full azimuth, half of each (their cross terms cancel)."""
+    if beam.polarization in _HELICITY:
+        return ((1.0, _HELICITY[beam.polarization]),)
+    return ((0.5, 1), (0.5, -1))
+
+
+def _circular(beam):
+    return beam.polarization in _CIRCULAR
 
 
 def aplanatic_amplitude(cos_theta, s1, s2):
     """a(t) of the uniformly filled aplanatic pupil between sines s1 < s2, Int |A|^2 dOmega = 1."""
     return np.sqrt(np.asarray(cos_theta, float) / (np.pi * (s2 * s2 - s1 * s1)))
+
+
+def _fill_scale(s1, s2, fill):
+    """(scale, norm) of the Gaussian-filled pupil: |a|^2 = cos t exp(-2 sin^2 t / scale) / norm,
+    scale = (f0 sin theta_max)^2, norm = pi (scale / 2) (exp(-2 s1^2 / scale) - exp(-2 s2^2 / scale))."""
+    scale = (fill * s2) ** 2
+    return scale, np.pi * scale / 2 * np.exp(-2 * s1 * s1 / scale) * -np.expm1(-2 * (s2 * s2 - s1 * s1) / scale)
+
+
+def _pupil_amplitude(cos_theta, s1, s2, fill=None):
+    """a(t) of the pupil between sines s1 < s2: the uniform aplanatic one (fill None) or the Gaussian-filled one of
+    filling factor f0 = fill (Novotny and Hecht ch. 3), each with Int |A|^2 dOmega = 1 over the annulus."""
+    if fill is None:
+        return aplanatic_amplitude(cos_theta, s1, s2)
+    c = np.asarray(cos_theta, float)
+    scale, norm = _fill_scale(s1, s2, fill)
+    return np.sqrt(c / norm) * np.exp(-(1 - c * c) / scale)
+
+
+def _sine_weight(u, u1, u2, fill, s2):
+    """Pupil power per unit sin^2 t at u = sin^2 t, normalized to 1 over [u1, u2] (rotationally summed)."""
+    if fill is None:
+        return 1 / (u2 - u1)
+    scale, norm = _fill_scale(np.sqrt(u1), s2, fill)
+    return np.pi * np.exp(-2 * u / scale) / norm
 
 
 def _overlap(lo, hi, lo2, hi2):
@@ -192,7 +235,7 @@ def _result(rows, single, keys, multipole_keys=(), polarized=False):
 
 # ---------------------------------------------------------------- films
 
-def focused_films(n, thickness, wavelength, beams, coherence=None, reference=None, *, tolerance=1e-6,
+def focused_films(n, thickness, wavelength, beams, coherence=None, reference=None, *, kappa=None, tolerance=1e-6,
                   max_evaluations=20000):
     """A focused beam on a planar stack: cone-averaged R, T, absorptance per layer and the
     detected power of the sample and of a reference stack.
@@ -202,6 +245,15 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
     coherent); ``reference`` = (n, thickness[, coherence]) of the reference stack (the
     sample stack without its sample layers), sharing the ambient and exit media.
     ``beams``: a :class:`FocusedBeam` or a sequence of them (an NA sweep, say).
+
+    ``kappa`` (L,) or (W, L): the Pasteur chirality of each region (half-spaces 0), which
+    sends the sample stack through :func:`~pystratify.chiral_planar.solve_chiral_films`.
+    That solver takes an all-coherent stack, or one thick incoherent achiral layer directly
+    before the exit medium (the coherence column ``('i', 'c', ..., 'c', 'i', 'i')``); other
+    incoherent layouts are refused. Its ``layer_absorptance`` is NaN (the solver gives the
+    stack's total only; ``absorptance`` = 1 - R - T holds). A circular pupil ("left",
+    "right") sees the helicity R and T of its rays; a linear or unpolarized pupil, over its
+    full azimuth, the mean of the two helicities. The reference stack stays achiral.
     """
     from .integration import integrate
     from .planar import layered_response
@@ -221,8 +273,15 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
         for row in n:
             check_focused("films", row, beam)
 
+    chiral = None
+    if kappa is not None:
+        chiral = _chiral_film_stack(n, _per_wavelength(kappa, wavelength.size, thickness.size), thickness, coherence)
+
     rows = []
     for beam in beams:
+        if chiral is not None or _circular(beam) or beam.fill is not None:
+            rows.append(_films_general(n, thickness, wavelength, beam, stacks, chiral, tolerance, max_evaluations))
+            continue
         out = {k: np.full(wavelength.size, np.nan) for k in ("reflectance", "transmittance", "absorptance", "detected",
                                                                "reference", "error")}
         layers = np.full((wavelength.size, max(0, thickness.size - 2)), np.nan)
@@ -263,6 +322,99 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
         rows.append(dict(**out, layer_absorptance=layers,
                          diagnostics=dict(error=out["error"], evaluations=evaluations, converged=converged)))
     return _result(rows, single, ("reflectance", "transmittance", "absorptance", "layer_absorptance"))
+
+
+def _chiral_film_stack(n, kappa, thickness, coherence):
+    """The stack as solve_chiral_films takes it: (n, kappa, thickness, window index or None), checked."""
+    if np.any(kappa[:, 0] != 0) or np.any(kappa[:, -1] != 0):
+        raise ValueError("the ambient and exit half-spaces must be achiral (kappa = 0)")
+    if coherence is None or all(c == "c" for c in tuple(coherence)[1:-1]):
+        return n, kappa, thickness, None
+    c = tuple(coherence)
+    if len(c) < 3 or c[-2] != "i" or any(v != "c" for v in c[1:-2]):
+        raise ValueError("chiral films take an all-coherent stack or one incoherent achiral layer directly before the "
+                         "exit medium (coherence ('i', 'c', ..., 'c', 'i', 'i')); pass kappa=None for an achiral stack "
+                         "with another incoherent layout")
+    if np.any(kappa[:, -2] != 0):
+        raise ValueError("the incoherent layer before the exit medium must be achiral (kappa = 0)")
+    return n, kappa, thickness, len(c) - 2
+
+
+def _films_general(n, thickness, wavelength, beam, stacks, chiral, tolerance, max_evaluations):
+    """One beam on the stacks: chiral layers (``chiral`` from _chiral_film_stack, else the sample through
+    layered_response), circular pupils and the Gaussian fill; the cone average in sin^2 t with the pupil's weight."""
+    from .chiral_planar import helicity_jones, solve_chiral_films
+    from .integration import integrate
+    from .planar import layered_response
+
+    W = wavelength.size
+    out = {k: np.full(W, np.nan) for k in ("reflectance", "transmittance", "absorptance", "detected", "reference",
+                                           "error")}
+    layers = np.full((W, max(0, thickness.size - 2)), np.nan)
+    evaluations, converged = np.zeros(W, int), np.zeros(W, bool)
+    reflection = beam.mode == "reflection"
+    helicity = _HELICITY.get(beam.polarization)
+    jones = None if helicity is None else helicity_jones(helicity)
+    for w, lam in enumerate(wavelength):
+        ambient = n[w, 0].real
+        s2 = beam.na / ambient
+        u1, u2 = (beam.obscuration / ambient) ** 2, s2 ** 2
+        c1, c2 = ((v / ambient) ** 2 for v in beam.collection)
+        detected, total_error, total_evaluations, ok = [], 0.0, 0, True
+        for index, (n_stack, d_stack, c_stack) in enumerate(stacks):
+            media = n_stack[w]
+            kinks = [c1, c2] + [(m.real / ambient) ** 2 for m in media[1:] if m.imag == 0]
+            if index == 0 and chiral is not None:
+                _, kappa, _, window = chiral
+                k_row = kappa[w]
+                kinks += [(v.real / ambient) ** 2 for v in np.concatenate((media + k_row, media - k_row))[1:]
+                          if v.imag == 0]
+                if window is None:
+                    solve_args = (media, k_row, d_stack)
+                    solve_kwargs = {}
+                else:
+                    d_coherent = np.concatenate((d_stack[:window], [np.inf]))
+                    solve_args = (media[:window + 1], k_row[:window + 1], d_coherent)
+                    solve_kwargs = dict(window=(d_stack[window], media[-1]))
+
+                def integrand(u, solve_args=solve_args, solve_kwargs=solve_kwargs):
+                    theta = np.arcsin(np.sqrt(u))
+                    sol = solve_chiral_films(*solve_args, lam, theta, **solve_kwargs)
+                    if jones is None:
+                        r = 0.5 * np.trace(sol.reflectance_kernel).real
+                        t = 0.5 * np.trace(sol.transmittance_kernel).real
+                    else:
+                        r, t = sol.powers(jones)
+                    seen = r if reflection else (t if c1 < u < c2 else 0.0)
+                    return np.array([r, t, seen]) * _sine_weight(u, u1, u2, beam.fill, s2)
+            else:
+                # achiral: a ray's p and s carry half its power each, whatever its (linear or circular) polarization
+                def integrand(u, media=media, d_stack=d_stack, c_stack=c_stack):
+                    theta = np.arcsin(np.sqrt(u))
+                    s = layered_response("s", media, d_stack, c_stack, theta, lam)
+                    p = layered_response("p", media, d_stack, c_stack, theta, lam)
+                    r, t = 0.5 * (s["R"] + p["R"]), 0.5 * (s["T"] + p["T"])
+                    seen = r if reflection else (t if c1 < u < c2 else 0.0)
+                    return (np.concatenate(([r, t, seen], 0.5 * (s["absorption"] + p["absorption"])[1:-1]))
+                            * _sine_weight(u, u1, u2, beam.fill, s2))
+
+            breaks = [u1, u2] + [k for k in kinks if u1 < k < u2]
+            integral = integrate(integrand, breaks, tolerance, max_evaluations)
+            total_error += integral.error
+            total_evaluations += integral.evaluations
+            ok = ok and integral.converged
+            value = integral.value
+            detected.append(value[2])
+            if index == 0:
+                out["reflectance"][w], out["transmittance"][w] = value[0], value[1]
+                out["absorptance"][w] = 1 - value[0] - value[1]
+                if value.size > 3:
+                    layers[w] = value[3:]
+        out["detected"][w] = detected[0]
+        out["reference"][w] = detected[1] if len(stacks) > 1 else np.nan
+        out["error"][w], evaluations[w], converged[w] = total_error, total_evaluations, ok
+    return dict(**out, layer_absorptance=layers, diagnostics=dict(error=out["error"], evaluations=evaluations,
+                                                                   converged=converged))
 
 
 # ---------------------------------------------------------------- spheres
