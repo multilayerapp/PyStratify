@@ -5,6 +5,16 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **Chiral (Pasteur) layers in films and cylinders**, in the convention of the chiral spheres
+  (D = εE + iκH, B = μH − iκE; helicity ±1 sees n ± κ; `docs/API.md` ruling 2). `solve_chiral_films` solves a
+  planar stack with any combination of chiral and isotropic layers at any angle, batched over wavelength and angle,
+  with an optional thick incoherent window, and returns the reflection and transmission matrices in the helicity
+  and the (p, s) bases, the powers for any incident polarization and the circular dichroism
+  (`benchmarks/chiral_planar_checks.py`). `solve_chiral_cylinder` solves concentric cylinders with chiral layers at
+  normal and oblique incidence; its T-matrix is in `solve_cylinder`'s basis, so `cross_widths` and
+  `cylinder_pattern` read it, and `helicity_cross_widths` gives the widths per helicity and their circular
+  dichroism (`benchmarks/chiral_cylinder_checks.py`). Both are provisional API. No existing result changes.
+
 ## 0.12.2 — the two-point dyadic for an array of points
 
 - **The accuracy of the absorbed power next to a metal is stated as measured** (assurance O13): the docstrings of

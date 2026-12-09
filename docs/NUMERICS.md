@@ -51,6 +51,23 @@ from a metal needs l ≈ 500–1000. PyStratify keeps the physics and changes th
   logarithms so it survives falling below the double range across thick absorbing shells.
   The layer amplitudes follow inwards from the host through the inverse of the same step, in
   element-wise logarithms as well.
+* **Chiral films** (`chiral_planar.py`). Each layer carries four Beltrami plane waves (two helicities,
+  two directions) with normal wavenumbers k_z,± = (k₀²(n ± κ)² − k_x²)^½; the tangential E and H of the
+  four are matched at every interface and the layers are chained as 2 × 2-block scattering matrices
+  (Redheffer star product), batched over wavelength and angle, so a thick absorbing or evanescent layer
+  never overflows. The forward wave of a helicity is the branch continuous with k_± (Re k_z/k_± > 0,
+  decaying on a tie), which is the decaying one in every passive medium and stays correct where
+  |Im κ| > Im n amplifies one helicity. A thick lossless or absorbing window before the exit medium is
+  incoherent with its polarization kept: a coherency-matrix recursion in the window's helicity basis.
+  A layer exactly at its own critical angle has no plane-wave basis and the error grows as
+  ε/|k_z/k_±| there (`benchmarks/CHIRAL_PLANAR_CHECKS.md` records the floor).
+* **Chiral cylinders** (`chiral_cylinder.py`). In a chiral layer the two helicity channels M ± N have
+  their own radial wavenumbers q_± = (k₀²(n ± κ)² − β²)^½, so each channel carries its own scaled
+  Bessel pair and the per-order propagation of the achiral sweep becomes element-wise: crossing a
+  layer, a reflection element (c, e) is multiplied by the ratio of the log-scales of its outgoing
+  channel c and its regular channel e. For an achiral layer this is the scalar factor of
+  `solve_cylinder`, whose host basis, normalisation and signs the T-matrix keeps. Interior amplitudes
+  are element-wise logarithms, as there.
 * **Decay rates of any source** (`rates.py`). In the emitter's layer a source (p, m, Q) drives
   each helicity channel s through q_s = p + i s m/Z plus (1/6)Q:∇; the direct field is the dyadic
   expansion of Tai, the reflected one follows from the 2 × 2 R, S of the layer evaluated scaled

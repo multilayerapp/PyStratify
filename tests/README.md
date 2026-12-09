@@ -143,3 +143,13 @@ pyElli (with lmfit), scattnlay, treams and pyGDM2 (`test_planar_codes.py`, `test
 `test_dispersion.py`, `test_ellipsometry.py`).
 Comparisons whose reference needs its own environment (smuthi, Meep, NGSolve, MNPBEM under Octave, tmmax) skip
 there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.md](https://github.com/multilayerapp/PyStratify/blob/main/benchmarks/README.md)).
+* `test_chiral_planar.py`: `solve_chiral_films` through `benchmarks/chiral_planar_checks.py`: κ = 0 against
+  `planar.coh_tmm` (amplitudes and powers, beyond the critical angle, μ ≠ 1) and the incoherent window against
+  `layered_response`; the exact normal-incidence circular dichroism of a slab; R₊ = R₋ on a mirror; energy
+  conservation, κ → −κ, reciprocity; an independent Berreman-type integration of Maxwell's equations
+  (`scipy.linalg.expm`); treams' planar S-matrices (skipped unless the `benchmarks` extra is installed).
+* `test_chiral_cylinder.py`: `solve_chiral_cylinder` and `helicity_cross_widths` through
+  `benchmarks/chiral_cylinder_checks.py`: κ = 0 against `solve_cylinder`; treams' cylinder T-matrices (skipped
+  unless the `benchmarks` extra is installed); a dense boundary-condition system with plain Bessel functions;
+  the jump of tangential E and H at every interface; energy conservation; reciprocity, the β → −β and
+  κ → −κ relations; the weak-chirality limit; a 50 µm fibre and an opaque shell.
