@@ -141,6 +141,11 @@ yet; when they do, the shared form may live under `Problem`.
 | `CasimirPolder` | class | returned by `casimir_polder` |
 | `green_dyadic` | function | two-point Green's dyadic, `r2` one point or an array (M, 3) of points; README row, tested |
 | `GreenDyadic` | class | returned by `green_dyadic`: dyadics (3, 3), or (M, 3, 3) with `orders` and `converged` (M,) for an array of points |
+| `solve_chiral_films` | function | plane waves on a planar stack with chiral (Pasteur) layers, any angle, batched over wavelength and angle; the package-wide chirality convention (ruling 2); `benchmarks/chiral_planar_checks.py`. Provisional until the unified `Problem` carries κ |
+| `ChiralFilmSolution` | class | returned by `solve_chiral_films` |
+| `solve_chiral_cylinder` | function | concentric cylinders with chiral layers, normal and oblique incidence; its `t` is `solve_cylinder`'s host basis; `benchmarks/chiral_cylinder_checks.py`. Provisional until the unified `Problem` carries κ |
+| `ChiralCylinderSolution` | class | returned by `solve_chiral_cylinder` |
+| `helicity_cross_widths` | function | reads a `ChiralCylinderSolution`: widths per incident helicity and their circular dichroism, the cylinder analogue of `helicity_cross_sections` |
 
 ## Legacy
 

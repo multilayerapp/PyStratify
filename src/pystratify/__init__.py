@@ -15,6 +15,8 @@ Quick start::
 
 from .casimir import CasimirPolder, casimir_polder
 from .chiral import ChiralSolution, solve_chiral
+from .chiral_cylinder import ChiralCylinderSolution, helicity_cross_widths, solve_chiral_cylinder
+from .chiral_planar import ChiralFilmSolution, solve_chiral_films
 from .convergence import truncation_order
 from .decay import DecayRates, decay_rates, locate_shell
 from .drude import DRUDE, DrudeModel, free_path_correction, surface_damping_wavelength
@@ -73,6 +75,11 @@ __all__ = [
     "Solution",
     "solve_chiral",
     "ChiralSolution",
+    "solve_chiral_films",
+    "ChiralFilmSolution",
+    "solve_chiral_cylinder",
+    "ChiralCylinderSolution",
+    "helicity_cross_widths",
     "TM",
     "TE",
     "truncation_order",
