@@ -72,6 +72,12 @@ functions that consume them are part of its contract.
 | `focused_field_cylinders` | function | backend |
 | `FocusedField` | class | what the three return |
 
+The names and the arguments above are frozen. Three additions to them are provisional until the unified
+`Problem` carries κ: the `kappa` argument of `focused_films`, `focused_spheres` and `focused_cylinders`
+(chiral layers, ruling 2), and `FocusedBeam`'s `polarization="left"` / `"right"` (helicity +1 / −1) and
+`fill` (the Gaussian filling factor of the pupil); `benchmarks/focused_chiral_checks.py`. The near-field
+functions refuse circular and filled pupils.
+
 ### Spheres: scattering, fields, energy
 
 | name | kind | why frozen |
