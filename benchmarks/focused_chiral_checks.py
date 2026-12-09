@@ -521,10 +521,320 @@ def fill_beam_coefficients():
 FILL_CHECKS = (fill_unit_power, fill_wide_is_uniform, fill_beam_coefficients)
 
 
+# ---------------------------------------------------------------- treams
+
+def sphere_against_treams():
+    """The chiral SPHERE under a pupil sampled as discrete plane waves (16 x 24 rays, focus (0.5, -0.3, 0.2)),
+    each expanded by treams in its own helicity basis and scattered by treams' T-matrix (treams.Material(eps, mu,
+    kappa), the same Pasteur convention); TMatrix.xs with the beam's flux 0.5 (2 pi / k)^2 gives the fractions."""
+    import treams
+
+    radii, n = SPHERE
+    lam = 3.0
+    k0 = 2 * np.pi / lam
+    materials = [treams.Material(v ** 2, 1, kk) for v, kk in zip(n, SPHERE_KAPPA)]
+    l_max = int(ps.solve_chiral(radii, n, SPHERE_KAPPA, lam).orders[-1])
+    tmatrix = treams.TMatrix.sphere(l_max, k0, radii, materials, poltype="helicity")
+    offset = np.array([0.5, -0.3, 0.2])
+    u, w, e_t, e_f, a = pupil_rays(0.2, 0.6, 16, 24)
+    rows = []
+    for pol in ("left", "right", "x"):
+        A = ray_fields(u, e_t, e_f, a, jones_of(pol)) * np.exp(-1j * k0 * u @ offset)[:, None]
+        illumination = None
+        for ui, Ai, wi in zip(u, A, w):
+            wave = treams.plane_wave(k0 * ui, list(Ai * wi), k0=k0, material=materials[-1], poltype="helicity")
+            expanded = wave.expand(tmatrix.basis)
+            illumination = expanded if illumination is None else illumination + expanded
+        sca, ext = tmatrix.xs(illumination, flux=0.5 * (2 * np.pi / k0) ** 2)
+        r = F.focused_spheres(radii, n, lam, ps.FocusedBeam(0.6, 0.2, polarization=pol, offset=tuple(offset)), kappa=SPHERE_KAPPA)
+        rows.append(close("chiral coated sphere, focus (0.5, -0.3, 0.2): against treams, the pupil as 384 plane waves",
+                          f"{pol}: extinction, scattering, absorption", flat(r["extinction"], r["scattering"], r["absorption"]),
+                          [ext, sca, ext - sca], 1e-8, 1e-12))
+    return rows
+
+
+# ---------------------------------------------------------------- cylinders (axis y)
+
+CYLINDER = ([0.7, 1.2], np.array([1.5 + 0.08j, 1.3 + 0.02j, 1.0]))
+CYLINDER_KAPPA = np.array([0.12 + 0.03j, 0.06 + 0.01j, 0])
+LOSSLESS_CYLINDER = ([0.7, 1.2], np.array([1.6, 1.35, 1.0]), np.array([0.15, 0.08, 0]))
+ROW_BEAM = dict(na=0.6, obscuration=0.2, collection_na=0.8, collection_obscuration=0.1, offset=(0.4, 0.0, 0.3))
+
+
+def beam_on(u, beam, ill, jones, k):
+    """The pupil field A(u) at any directions u (zero outside the annulus), written out as in pupil_rays."""
+    st = np.hypot(u[..., 0], u[..., 1])
+    safe = np.where(st > 0, st, 1.0)
+    e_t = np.stack((u[..., 2] * u[..., 0] / safe, u[..., 2] * u[..., 1] / safe, -st), -1)
+    e_f = np.stack((-u[..., 1] / safe, u[..., 0] / safe, 0 * st), -1)
+    inside = (st >= ill[0]) & (st <= ill[1])
+    a = np.where(inside, np.sqrt(u[..., 2] * pupil_weight(*ill, beam.fill)(st)), 0.0)
+    return ray_fields(u, e_t, e_f, a, jones) * np.exp(-1j * k * u @ np.asarray(beam.offset))[:, None]
+
+
+def row_brute(radii, n, kappa, lam, sy, beam, pol, m_max):
+    """[ext, sca, detected, reference] of one SIGNED pupil row s_y: solve_chiral_cylinder at beta = k s_y, every plane
+    wave alpha of the row scattered and summed on observation angles, powers by direct quadrature."""
+    from pystratify.chiral_cylinder import solve_chiral_cylinder
+
+    host = n[-1].real
+    k = 2 * np.pi * host / lam
+    ill = (beam.obscuration / host, beam.na / host)
+    col = tuple(v / host for v in beam.collection)
+    sol = solve_chiral_cylinder(radii, n, kappa, lam, beta=k * sy, m_max=m_max)
+    intervals = F._row_intervals(abs(sy), *ill)
+    alpha = np.concatenate([F._nodes(a, b, 60)[0] for a, b in intervals])
+    w = np.concatenate([F._nodes(a, b, 60)[1] for a, b in intervals])
+
+    def one(jones):
+        def on_row(phi):
+            u, e_n, e_m = F._row_basis(phi, sy)
+            A = beam_on(u, beam, ill, jones, k)
+            return np.stack((np.sum(A * e_n, -1), np.sum(A * e_m, -1)))
+
+        c_n, c_m = on_row(alpha)
+
+        def scattered(phi):  # (1/pi) sum over the row's plane waves of their rotated far fields, on (e_N, e_M)
+            out = np.zeros((2, phi.size), complex)
+            for cn, cm, a, wa in zip(c_n, c_m, alpha, w):
+                b = sol.t @ np.array([cn, 1j * cm])
+                phase = np.exp(1j * np.outer(phi - a, sol.orders))
+                out[0] += wa * phase @ b[:, 0]
+                out[1] += wa * (-1j) * phase @ b[:, 1]
+            return out / np.pi
+
+        ext = 0.0
+        for a, b in intervals:
+            p, wq = F._nodes(a, b, 80)
+            ext += -2 * np.real(np.sum(np.conj(on_row(p)) * scattered(p), 0) @ wq)
+        phi = 2 * np.pi * np.arange(256) / 256
+        sca = np.sum(np.abs(scattered(phi)) ** 2, 0).sum() * 2 * np.pi / 256
+        det = ref = 0.0
+        edges = [e for a, b in intervals for e in (a, b)]
+        for lo, hi in F._row_intervals(abs(sy), *col):
+            for a, b in F._cuts(lo, hi, edges):
+                p, wq = F._nodes(a, b, 80)
+                det += np.sum(np.abs(on_row(p) + scattered(p)) ** 2, 0) @ wq
+                ref += np.sum(np.abs(on_row(p)) ** 2, 0) @ wq
+        return np.array([ext, sca, det, ref])
+
+    return averaged(pol, one)
+
+
+def cylinder_rows():
+    """The +-s_y rows solved explicitly (solve_chiral_cylinder at +-beta, the row's own plane waves) against the
+    code's row (s_y with the focus as given, plus s_y with the focus rotated by pi about the beam axis)."""
+    radii, n = CYLINDER
+    beam = ps.FocusedBeam(polarization="left", **ROW_BEAM)
+    rows_ = F._CylinderRows(radii, n, 3.0, [beam], 14, CYLINDER_KAPPA, True)
+    out = []
+    for sy in (0.05, 0.3, 0.55):
+        value = rows_(sy)
+        for p, pol in enumerate(("x", "y", "left", "right")):
+            plus = row_brute(radii, n, CYLINDER_KAPPA, 3.0, sy, beam, pol, 14)
+            minus = row_brute(radii, n, CYLINDER_KAPPA, 3.0, -sy, beam, pol, 14)
+            name = f"chiral coated cylinder, rows +-s_y = {sy:g}, focus (0.4, 0, 0.3)"
+            out.append(close(name, f"{pol}: ext, sca, detected, reference of both rows against plane-wave sums",
+                             value[p * rows_.width:p * rows_.width + 4], plus + minus, 1e-9, 1e-12))
+            if sy == 0.3:
+                out.append(row(name, f"{pol}: |row(-s_y) - row(s_y)| / |row(s_y)| (why the mirror doubling is not used)",
+                               np.max(np.abs(minus - plus)[:3] / np.abs(plus[:3])), 1e-3, ">="))
+    # on the plane x = 0 the rotation leaves the beam unchanged: the rows are equal and the code doubles
+    beam = ps.FocusedBeam(polarization="left", **{**ROW_BEAM, "offset": (0.0, 0.2, 0.3)})
+    for pol in ("left", "x"):
+        plus, minus = (row_brute(radii, n, CYLINDER_KAPPA, 3.0, s, beam, pol, 14) for s in (0.3, -0.3))
+        out.append(close("chiral coated cylinder, focus (0, 0.2, 0.3) on the plane x = 0", f"{pol}: row(-s_y) against row(s_y), s_y = 0.3",
+                         minus, plus, 1e-10, 1e-13))
+    # an achiral cylinder: the mirror y -> -y exchanges the circular pupils, row_left(s_y) = row_right(-s_y)
+    achiral = ps.FocusedBeam(polarization="left", **ROW_BEAM)
+    left, right = (row_brute(radii, n, np.zeros(3), 3.0, 0.3, achiral, p, 14) for p in ("left", "right"))
+    right_minus = row_brute(radii, n, np.zeros(3), 3.0, -0.3, achiral, "right", 14)
+    name = "achiral coated cylinder, circular pupils, row s_y = 0.3, focus (0.4, 0, 0.3)"
+    out += [close(name, "row_left(s_y) against row_right(-s_y) (mirror y -> -y)", left, right_minus, 1e-10, 1e-13),
+            row(name, "|row_left(s_y) - row_right(s_y)| / |row_left(s_y)| (single rows differ)", np.max(np.abs(left - right)[:3] / np.abs(left[:3])), 1e-3, ">=")]
+    return out
+
+
+def cylinder_kappa_zero():
+    radii, n = CYLINDER
+    rows = []
+    for label, kwargs in (("coherent, focus (0.4, 0, 0.3)", ROW_BEAM),
+                          ("Koehler", dict(na=0.6, obscuration=0.2, collection_na=0.7, collection_obscuration=0.3, illumination="kohler", field_stop=30.0))):
+        beams = [ps.FocusedBeam(polarization=p, **kwargs) for p in ("unpolarized", "x", "y")]
+        old = F.focused_cylinders(radii, n, [3.0, 4.0], beams, m_max=14, tolerance=1e-9)
+        new = F.focused_cylinders(radii, n, [3.0, 4.0], beams, m_max=14, tolerance=1e-9, kappa=np.zeros(3))
+        for b, pol in enumerate(("unpolarized", "x", "y")):
+            rows.append(close(f"cylinder, kappa = 0 through the chiral path: {label}", f"{pol}: extinction, scattering, detected, reference, multipoles",
+                              flat(new["extinction"][b], new["scattering"][b], new.detected[b], new.reference[b], new.multipoles["extinction"][b]),
+                              flat(old["extinction"][b], old["scattering"][b], old.detected[b], old.reference[b], old.multipoles["extinction"][b]), 1e-8, 1e-12))
+    return rows
+
+
+def cylinder_achiral_circular():
+    """An achiral cylinder: the mirror y -> -y (a symmetry of the cylinder, the annulus and the focus up to its
+    irrelevant y) exchanges left and right, so the whole beams give left = right = unpolarized, while x != y."""
+    radii, n = CYLINDER
+    rows = []
+    for label, kwargs in (("coherent, focus (0.4, 0, 0.3)", ROW_BEAM),
+                          ("Koehler", dict(na=0.6, obscuration=0.2, collection_na=0.7, collection_obscuration=0.3, illumination="kohler", field_stop=30.0))):
+        r = F.focused_cylinders(radii, n, 3.0, ps.FocusedBeam(polarization="left", **kwargs), m_max=14, tolerance=1e-10)
+        bp = r.by_polarization
+        get = lambda p: flat(bp[p]["extinction"], bp[p]["scattering"], bp[p]["detected"])  # noqa: E731
+        name = f"achiral cylinder under circular beams, {label}"
+        rows += [close(name, "left against right: extinction, scattering, detected", get("left"), get("right"), 1e-8, 1e-12),
+                 close(name, "left against (x + y) / 2", get("left"), 0.5 * (get("x") + get("y")), 1e-8, 1e-12),
+                 row(name, "|x - y| / |x| (the cylinder is anisotropic)", np.max(np.abs(get("x") - get("y")) / np.abs(get("x"))), 1e-3, ">=")]
+    return rows
+
+
+def line_irradiance(na, pol, lam):
+    """|E|^2 of the unobscured beam integrated along the axis line (x = z = 0), per unit beam power, in units k/2pi."""
+    k = 2 * np.pi / lam
+    sy, wy = F._mapped_nodes(0, na, 60)
+    line = 0
+    for s, w in zip(sy, wy):
+        (a, b), = F._row_intervals(s, 0, na)
+        al, wa = F._nodes(a, b, 40)
+        u, _, _ = F._row_basis(al, s)
+        A = beam_on(u, ps.FocusedBeam(na), (0, na), jones_of(pol), k)
+        line += 2 * w * np.sum(np.abs(np.sum(A * wa[:, None], 0)) ** 2)
+    return k / (2 * np.pi) * line
+
+
+def cylinder_narrow_cone():
+    radii, n = CYLINDER
+    lam = 3.0
+    from pystratify.chiral_cylinder import solve_chiral_cylinder
+    h = ps.helicity_cross_widths(solve_chiral_cylinder(radii, n, CYLINDER_KAPPA, lam))
+    errors, ratio_errors = [], []
+    for na in (0.04, 0.02):
+        r = F.focused_cylinders(radii, n, lam, [ps.FocusedBeam(na, polarization=p) for p in ("left", "right")], kappa=CYLINDER_KAPPA, tolerance=1e-9)
+        ext = np.ravel(r["extinction"])
+        errors.append(max(abs(ext[0] / line_irradiance(na, "left", lam) / h["+"]["extinction"] - 1),
+                          abs(ext[1] / line_irradiance(na, "right", lam) / h["-"]["extinction"] - 1)))
+        ratio_errors.append(abs(ext[0] / ext[1] / (h["+"]["extinction"] / h["-"]["extinction"]) - 1))
+    name = "chiral coated cylinder as NA -> 0 (lambda 3)"
+    return [row(name, "plane-wave |C_ext,+ / C_ext,- - 1| (the dichroism resolved)", abs(h["+"]["extinction"] / h["-"]["extinction"] - 1), 1e-2, ">="),
+            flag(name, "|extinction / (line |E|^2 C_ext,s) - 1| falls from NA 0.04 to 0.02", errors[1] < errors[0]),
+            row(name, "|extinction / (line |E|^2 C_ext,s) - 1| at NA 0.02, both helicities", errors[1], 2e-3),
+            flag(name, "|(ext_left / ext_right) / (C_ext,+ / C_ext,-) - 1| falls from NA 0.04 to 0.02", ratio_errors[1] < ratio_errors[0]),
+            row(name, "|(ext_left / ext_right) / (C_ext,+ / C_ext,-) - 1| at NA 0.02", ratio_errors[1], 1e-3)]
+
+
+def cylinder_koehler_narrow_cone():
+    """Koehler as NA -> 0: each direction a plane wave filling the field stop G, the cylinder lit over the chord D:
+    extinction -> C_ext,s D / G at normal incidence."""
+    radii, n = CYLINDER
+    lam, D = 3.0, 30.0
+    from pystratify.chiral_cylinder import solve_chiral_cylinder
+    h = ps.helicity_cross_widths(solve_chiral_cylinder(radii, n, CYLINDER_KAPPA, lam))
+    G = np.pi * D * D / 4
+    errors = []
+    for na in (0.04, 0.02):
+        r = F.focused_cylinders(radii, n, lam, ps.FocusedBeam(na, illumination="kohler", field_stop=D, polarization="left"), kappa=CYLINDER_KAPPA, tolerance=1e-10)
+        bp = r.by_polarization
+        errors.append(max(abs(bp["left"]["extinction"][0] / (h["+"]["extinction"] * D / G) - 1),
+                          abs(bp["right"]["extinction"][0] / (h["-"]["extinction"] * D / G) - 1)))
+    name = "chiral coated cylinder, Koehler (field stop 30 um) as NA -> 0"
+    return [flag(name, "|extinction / (C_ext,s D / G) - 1| falls from NA 0.04 to 0.02", errors[1] < errors[0]),
+            row(name, "|extinction / (C_ext,s D / G) - 1| at NA 0.02, both helicities", errors[1], 1e-3)]
+
+
+def cylinder_lossless():
+    radii, n, kappa = LOSSLESS_CYLINDER
+    rows = []
+    for label, beam in (("coherent NA 0.9, focus (0.5, 0, 0.3)", ps.FocusedBeam(0.9, 0.2, collection_na=0.95, offset=(0.5, 0.0, 0.3))),
+                        ("Koehler NA 0.9", ps.FocusedBeam(0.9, 0.2, illumination="kohler", field_stop=20.0))):
+        r = F.focused_cylinders(radii, n, [3.0, 4.5], beam, kappa=kappa, tolerance=1e-10)
+        for pol in ("x", "y", "left", "right"):
+            bp = r.by_polarization[pol]
+            rows.append(row(f"lossless chiral cylinder, {label}", f"{pol}: max |absorption| / extinction", np.abs(bp["absorption"]) / bp["extinction"], 1e-8))
+    return rows
+
+
+def cylinder_symmetries():
+    """kappa -> -kappa with the mirror y -> -y (the focus keeps x and z): left and right exchange, x and y stay."""
+    radii, n = CYLINDER
+    rows = []
+    for label, kwargs in (("coherent, focus (0.4, 0, 0.3)", ROW_BEAM),
+                          ("Koehler", dict(na=0.6, obscuration=0.2, collection_na=0.7, collection_obscuration=0.3, illumination="kohler", field_stop=30.0))):
+        plus = F.focused_cylinders(radii, n, 3.0, ps.FocusedBeam(polarization="left", **kwargs), m_max=14, kappa=CYLINDER_KAPPA, tolerance=1e-10).by_polarization
+        minus = F.focused_cylinders(radii, n, 3.0, ps.FocusedBeam(polarization="left", **kwargs), m_max=14, kappa=-CYLINDER_KAPPA, tolerance=1e-10).by_polarization
+        get = lambda bp, p: flat(bp[p]["extinction"], bp[p]["scattering"], bp[p]["detected"])  # noqa: E731
+        name = f"chiral cylinder: kappa -> -kappa, {label}"
+        for a, b in (("left", "right"), ("right", "left"), ("x", "x"), ("y", "y")):
+            rows.append(close(name, f"{a}(kappa) against {b}(-kappa): extinction, scattering, detected", get(plus, a), get(minus, b), 1e-8, 1e-12))
+        rows.append(row(name, "|left - right| / |left| (the dichroism resolved)", np.max(np.abs(get(plus, "left") - get(plus, "right")) / np.abs(get(plus, "left"))), 1e-2, ">="))
+        rows.append(close(name, "(x + y) / 2 against (left + right) / 2", get(plus, "x") + get(plus, "y"), get(plus, "left") + get(plus, "right"), 1e-12, 1e-14))
+    return rows
+
+
+def cylinder_koehler_reference(lam, D=30.0):
+    """Koehler illumination of the chiral CYLINDER (NA 0.6/0.2, collection 0.7/0.3, field stop D) as a cone of plane
+    waves, both signs of s_y solved: {pol: [extinction, detected - reference, reference]} for left and right."""
+    from pystratify.chiral_cylinder import solve_chiral_cylinder
+    radii, n = CYLINDER
+    k = 2 * np.pi / lam
+    G = np.pi * D * D / 4
+    ill = (0.2, 0.6)
+    totals = {p: np.zeros(3) for p in ("left", "right")}
+    for a, b in F._cuts(0, 0.6, (0.2, 0.3)):
+        sys_, wys = F._mapped_nodes(a, b, 30)
+        for sy, wy in [(s * sign, w) for s, w in zip(sys_, wys) for sign in (1, -1)]:
+            sol = solve_chiral_cylinder(radii, n, CYLINDER_KAPPA, lam, beta=k * sy, m_max=14)
+            edges = [e for a_, b_ in F._row_intervals(abs(sy), 0.3, 0.7) for e in (a_, b_)]
+            for lo, hi in [c for a_, b_ in F._row_intervals(abs(sy), *ill) for c in F._cuts(a_, b_, edges)]:
+                al, wa = F._nodes(lo, hi, 30)
+                u, e_n, e_m = F._row_basis(al, sy)
+                for pol in ("left", "right"):
+                    A = beam_on(u, ps.FocusedBeam(0.6, 0.2), ill, jones_of(pol), k)
+                    power = np.sum(np.abs(A) ** 2, -1)
+                    for ui, cn, cm, wai, pw in zip(u, np.sum(A * e_n, -1), np.sum(A * e_m, -1), wa, power):
+                        cn, cm = cn / np.sqrt(pw), cm / np.sqrt(pw)  # the unit plane wave of this direction
+                        b_ = sol.t @ np.array([cn, 1j * cm])
+                        c_ext = -(4 / k) * np.real(np.sum(np.conj(cn) * b_[:, 0] - 1j * np.conj(cm) * b_[:, 1]))
+                        alpha = np.arctan2(ui[0], ui[2])
+                        landed = 0
+                        for clo, chi in F._row_intervals(abs(sy), 0.3, 0.7):
+                            ph, wp = F._nodes(clo, chi, 120)
+                            amp = np.exp(1j * np.outer(ph - alpha, sol.orders)) @ (b_ * [1, -1j])
+                            landed += (2 / (np.pi * k)) * np.sum(np.abs(amp) ** 2, 1) @ wp
+                        s = np.hypot(ui[0], ui[1])
+                        seen = 0.3 <= s <= 0.7
+                        weight = wy * wai * pw  # dP of this direction
+                        irradiance = weight / (G * ui[2]) * D
+                        totals[pol] += [irradiance * c_ext, irradiance * (landed - seen * c_ext), weight * seen]
+    return totals
+
+
+def cylinder_koehler_cone():
+    radii, n = CYLINDER
+    lam, D = 3.0, 30.0
+    beam = ps.FocusedBeam(0.6, 0.2, collection_na=0.7, collection_obscuration=0.3, illumination="kohler", field_stop=D, polarization="left")
+    r = F.focused_cylinders(radii, n, lam, beam, m_max=14, kappa=CYLINDER_KAPPA, tolerance=1e-9)
+    totals = cylinder_koehler_reference(lam, D)
+    name = "chiral coated cylinder, Koehler (field stop 30 um): against a plane-wave cone, +-s_y solved"
+    out = []
+    for pol in ("left", "right"):
+        bp = r.by_polarization[pol]
+        out += [close(name, f"{pol}: extinction", bp["extinction"], totals[pol][0], 1e-8, 1e-8),
+                close(name, f"{pol}: detected", bp["detected"], totals[pol][2] + totals[pol][1], 1e-8, 1e-8)]
+    return out
+
+
+CYLINDER_CHECKS = (cylinder_kappa_zero, cylinder_achiral_circular, cylinder_rows, cylinder_narrow_cone, cylinder_koehler_narrow_cone,
+                   cylinder_lossless, cylinder_symmetries, cylinder_koehler_cone)
+
+
 def all_rows():
     rows = []
-    for check in FILM_CHECKS + SPHERE_CHECKS + FILL_CHECKS:
+    for check in FILM_CHECKS + SPHERE_CHECKS + FILL_CHECKS + CYLINDER_CHECKS:
         rows += check()
+    try:
+        import treams  # noqa: F401
+    except ImportError:
+        return rows
+    return rows + sphere_against_treams()
     return rows
 
 

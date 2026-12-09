@@ -226,7 +226,7 @@ def _result(rows, single, keys, multipole_keys=(), polarized=False):
         multipoles["orders"] = orders[0] if single or same else orders
     by_polarization = {}
     if polarized:
-        for p in ("x", "y"):
+        for p in rows[0]["by_polarization"]:
             source = [row["by_polarization"][p] for row in rows]
             by_polarization[p] = {k: stack(k, source) for k in ("detected", "reference", *keys)}
     diagnostics = {k: stack(k, [row["diagnostics"] for row in rows]) for k in rows[0]["diagnostics"]}
@@ -892,13 +892,13 @@ def _pupil_polarization(u, jones):
     return (jx * cf + jy * sf)[..., None] * e_t + (-jx * sf + jy * cf)[..., None] * e_f
 
 
-def _row_field(alpha, sy, k, illumination, offset, jones, scalar):
+def _row_field(alpha, sy, k, illumination, offset, jones, scalar, fill=None):
     """The beam's amplitude on row sy at angles alpha: (A_N, A_M) on the cylinder's polarizations, or (U,)."""
     s1, s2 = illumination
     u, e_n, e_m = _row_basis(alpha, sy)
     s = np.hypot(u[..., 0], u[..., 1])
     inside = (s >= s1) & (s <= s2)
-    a = np.where(inside, aplanatic_amplitude(u[..., 2], s1, s2), 0.0)
+    a = np.where(inside, _pupil_amplitude(u[..., 2], s1, s2, fill), 0.0)
     phase = np.exp(-1j * k * (u[..., 0] * offset[0] + u[..., 1] * offset[1] + u[..., 2] * offset[2]))
     if scalar:
         return (a * phase)[None]
@@ -920,22 +920,38 @@ def _autocorrelation_integral(coefficients, lo, hi):
 
 
 class _CylinderRows:
-    """Per-row integrands of one wavelength: everything a row s_y contributes, for every beam."""
+    """Per-row integrands of one wavelength: everything a row s_y contributes, for every beam.
 
-    def __init__(self, radii, n, wavelength, beams, m_max):
+    ``general``: the path of chiral layers (``kappa``, solved by solve_chiral_cylinder), circular pupils and the
+    Gaussian fill. Its vector beams carry four pupil polarizations (x, y, left, right), and the row -s_y is the row
+    s_y of the beam rotated by pi about its axis (focus (-x, -y, z)), a proper rotation that holds for chiral
+    layers too (t(-beta)_m = t(beta)_{-m}); the mirror y -> -y the plain path relies on exchanges left and right
+    and kappa -> -kappa, so it does not."""
+
+    def __init__(self, radii, n, wavelength, beams, m_max, kappa=None, general=False):
         from .cylindrical import solve_cylinder
         self.solve = solve_cylinder
         self.radii, self.n, self.wavelength, self.beams = radii, n, wavelength, beams
+        self.kappa, self.general = kappa, general
         self.host = n[-1].real
         self.k = 2 * np.pi * self.host / wavelength
         if m_max is None:
-            size = max(abs(2 * np.pi * n / wavelength * radii[-1]))
+            if kappa is None:
+                size = max(abs(2 * np.pi * n / wavelength * radii[-1]))
+            else:
+                size = max(max(abs(2 * np.pi * (n + kappa) / wavelength * radii[-1])),
+                           max(abs(2 * np.pi * (n - kappa) / wavelength * radii[-1])))
             m_max = max(8, int(np.ceil(size + 4 * size ** (1 / 3) + 8)))
         self.m_max = int(m_max)
         self.orders = np.arange(-self.m_max, self.m_max + 1)
         self.layout = []
         for beam in beams:
-            pols = [(1.0, (1.0, 0.0)), (1.0, (0.0, 1.0))] if beam.model == "vector" else [(1.0, None)]
+            if beam.model == "scalar":
+                pols = [(1.0, None)]
+            elif general:
+                pols = [(1.0, (1.0, 0.0)), (1.0, (0.0, 1.0)), (1.0, _CIRCULAR["left"]), (1.0, _CIRCULAR["right"])]
+            else:
+                pols = [(1.0, (1.0, 0.0)), (1.0, (0.0, 1.0))]
             self.layout.append(pols)
         self.width = 4 + 2 * (self.m_max + 1)  # ext, sca, detected, reference, ext_m, sca_m
         self.size = sum(len(p) for p in self.layout) * self.width
@@ -962,7 +978,12 @@ class _CylinderRows:
                 offset += len(pols) * self.width
                 continue
             if beam.model == "vector" and vector is None:
-                solution = self.solve(self.radii, self.n, self.wavelength, beta=beta, m_max=self.m_max)
+                if self.kappa is None:
+                    solution = self.solve(self.radii, self.n, self.wavelength, beta=beta, m_max=self.m_max)
+                else:
+                    from .chiral_cylinder import solve_chiral_cylinder
+                    solution = solve_chiral_cylinder(self.radii, self.n, self.kappa, self.wavelength, beta=beta,
+                                                     m_max=self.m_max)
                 vector = solution.t
             if beam.model == "scalar" and scalar is None:
                 effective = np.sqrt(self.n.astype(complex) ** 2 - (self.host * sy) ** 2)
@@ -974,7 +995,19 @@ class _CylinderRows:
                 else:
                     self._coherent(block, sy, beam, illumination, collection, jones,
                                    scalar if beam.model == "scalar" else vector)
+                if self.general:
+                    if beam.illumination == "coherent" and beam.offset[0] != 0:
+                        # the row -s_y: this row of the beam rotated by pi about z
+                        rotated = (-beam.offset[0], -beam.offset[1], beam.offset[2])
+                        other = np.zeros(self.width)
+                        self._coherent(other, sy, beam, illumination, collection, jones,
+                                       scalar if beam.model == "scalar" else vector, rotated)
+                        block += other
+                    else:
+                        block *= 2  # the rotated beam is the beam itself
                 offset += self.width
+        if self.general:
+            return out
         return 2 * out  # rows +-s_y contribute equally (mirror symmetry y -> -y)
 
     def _angles(self, intervals, spread):
@@ -987,11 +1020,12 @@ class _CylinderRows:
         edges = [e for a, b in _row_intervals(sy, *illumination) for e in (a, b)]
         return [cut for a, b in _row_intervals(sy, *collection) for cut in _cuts(a, b, edges)]
 
-    def _coherent(self, block, sy, beam, illumination, collection, jones, t):
+    def _coherent(self, block, sy, beam, illumination, collection, jones, t, focus=None):
         scalar = beam.model == "scalar"
-        spread = self.k * float(np.hypot(beam.offset[0], beam.offset[2]))
+        focus = beam.offset if focus is None else focus
+        spread = self.k * float(np.hypot(focus[0], focus[2]))
         alpha, w = self._angles(_row_intervals(sy, *illumination), spread)
-        field = _row_field(alpha, sy, self.k, illumination, beam.offset, jones, scalar)  # (C, A)
+        field = _row_field(alpha, sy, self.k, illumination, focus, jones, scalar, beam.fill)  # (C, A)
         g = (field * w) @ np.exp(-1j * np.outer(alpha, self.orders))  # (C, 2M + 1)
         if scalar:
             b = t[None] * g
@@ -1006,7 +1040,7 @@ class _CylinderRows:
         detected = reference = 0.0
         for a, c in self._collection_cuts(sy, illumination, collection):
             phi, wc = _nodes(a, c, self.m_max * (c - a) / np.pi * 2 + 24 + spread * (c - a))
-            beam_field = _row_field(phi, sy, self.k, illumination, beam.offset, jones, scalar)
+            beam_field = _row_field(phi, sy, self.k, illumination, focus, jones, scalar, beam.fill)
             total = beam_field + outgoing @ np.exp(1j * np.outer(self.orders, phi))
             detected += np.sum(np.abs(total) ** 2 @ wc)
             reference += np.sum(np.abs(beam_field) ** 2 @ wc)
@@ -1018,10 +1052,10 @@ class _CylinderRows:
         alpha, w = self._angles([cut for a, b in _row_intervals(sy, *illumination) for cut in _cuts(a, b, edges)], 0.0)
         u, e_n, e_m = _row_basis(alpha, sy)
         e = _pupil_polarization(u, jones)
-        c_n, c_m = np.sum(e * e_n, -1), np.sum(e * e_m, -1)  # real, c_n^2 + c_m^2 = 1
+        c_n, c_m = np.sum(e * e_n, -1), np.sum(e * e_m, -1)  # |c_n|^2 + |c_m|^2 = 1 (real for a linear pupil)
         unit_n, unit_m = t[:, :, 0], 1j * t[:, :, 1]  # scattered (N, M) of unit axial-electric / -magnetic waves
         b = c_n[:, None, None] * unit_n[None] + c_m[:, None, None] * unit_m[None]  # (A, m, 2)
-        ext = -(4 / self.k) * np.real(c_n[:, None] * b[..., 0] - 1j * c_m[:, None] * b[..., 1])  # (A, m)
+        ext = -(4 / self.k) * np.real(np.conj(c_n)[:, None] * b[..., 0] - 1j * np.conj(c_m)[:, None] * b[..., 1])
         sca = (4 / self.k) * np.sum(np.abs(b) ** 2, axis=-1)
         s = np.hypot(u[:, 0], u[:, 1])
         seen = (s >= collection[0]) & (s <= collection[1])
@@ -1042,7 +1076,7 @@ class _CylinderRows:
         block[4 + M + 1:] = np.bincount(index, weights=sca, minlength=M + 1)
 
 
-def focused_cylinders(radii, n, wavelength, beams, *, m_max=None, tolerance=1e-6, max_evaluations=20000):
+def focused_cylinders(radii, n, wavelength, beams, *, m_max=None, kappa=None, tolerance=1e-6, max_evaluations=20000):
     """A focused beam on infinite concentric cylinders (axis along y) in a lossless host.
 
     ``radii``, ``n`` ((N + 1,) or (W, N + 1), host last); ``beams`` a :class:`FocusedBeam`
@@ -1050,6 +1084,14 @@ def focused_cylinders(radii, n, wavelength, beams, *, m_max=None, tolerance=1e-6
     Coherent and Koehler vector beams report both pupil polarizations in
     ``by_polarization`` ('x' across the axis, 'y' along it); ``multipoles`` holds the
     extinction and scattering of each order |m|, (B, W, M + 1).
+
+    ``kappa`` ((N + 1,) or (W, N + 1), host 0): chiral layers, solved by
+    :func:`~pystratify.solve_chiral_cylinder` (the vector model only). With ``kappa``, a
+    circular pupil or a Gaussian fill in the call, every vector beam reports four pupil
+    polarizations in ``by_polarization``: 'x', 'y', 'left' and 'right' (unpolarized is the
+    mean of x and y, which equals the mean of left and right). The rows -s_y are then
+    taken as the rows s_y of the beam rotated by pi about its axis, which holds for chiral
+    layers: see :class:`_CylinderRows`.
     """
     from .integration import integrate
 
@@ -1061,9 +1103,15 @@ def focused_cylinders(radii, n, wavelength, beams, *, m_max=None, tolerance=1e-6
         for row in n:
             check_focused("cylinders", row, beam)
     W = wavelength.size
+    general = kappa is not None or any(_circular(b) or b.fill is not None for b in beams)
+    if kappa is not None:
+        if any(b.model == "scalar" for b in beams):
+            raise ValueError("the scalar model has no polarization: chiral cylinders need the vector model")
+        kappa = _per_wavelength(kappa, W, radii.size + 1)
     per_wavelength = []
     for w, lam in enumerate(wavelength):
-        rows = _CylinderRows(radii, n[w], lam, beams, m_max)
+        rows = (_CylinderRows(radii, n[w], lam, beams, m_max, None if kappa is None else kappa[w], True) if general
+                else _CylinderRows(radii, n[w], lam, beams, m_max))
         integral = integrate(rows, rows.breaks(), tolerance, max_evaluations)
         per_wavelength.append((rows, integral))
     M = max(r.m_max for r, _ in per_wavelength)
@@ -1095,14 +1143,22 @@ def focused_cylinders(radii, n, wavelength, beams, *, m_max=None, tolerance=1e-6
             tail[w] = top / total if total > 0 else 0.0
         for p in values:
             values[p]["absorption"] = values[p]["extinction"] - values[p]["scattering"]
-        if beam.model == "vector":
+        if beam.model == "vector" and general:
+            weights = {"x": [1.0, 0.0, 0.0, 0.0], "y": [0.0, 1.0, 0.0, 0.0], "unpolarized": [0.5, 0.5, 0.0, 0.0],
+                       "left": [0.0, 0.0, 1.0, 0.0], "right": [0.0, 0.0, 0.0, 1.0]}[beam.polarization]
+        elif beam.model == "vector":
             weights = {"x": [1.0, 0.0], "y": [0.0, 1.0], "unpolarized": [0.5, 0.5]}[beam.polarization]
         else:
             weights = [1.0]
         chosen = {k: sum(wt * values[p][k] for p, wt in enumerate(weights)) for k in values[0]}
         multipoles = {k: sum(wt * shares[p][k] for p, wt in enumerate(weights)) for k in ("extinction", "scattering")}
         multipoles["orders"] = np.arange(M + 1)
-        by_polarization = {} if beam.model == "scalar" else {"x": values[0], "y": values[1]}
+        if beam.model == "scalar":
+            by_polarization = {}
+        elif general:
+            by_polarization = {"x": values[0], "y": values[1], "left": values[2], "right": values[3]}
+        else:
+            by_polarization = {"x": values[0], "y": values[1]}
         results.append(dict(**chosen, multipoles=multipoles, by_polarization=by_polarization,
                             diagnostics=dict(error=error, evaluations=evaluations, converged=converged,
                                              orders=np.array([r.m_max for r, _ in per_wavelength]), tail_fraction=tail)))

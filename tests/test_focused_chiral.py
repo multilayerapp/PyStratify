@@ -64,3 +64,32 @@ def test_sphere_refusals_and_shapes():
     r = F.focused_spheres(radii, n, [3.0, 4.0], beams, kappa=checks.SPHERE_KAPPA)
     assert r.detected.shape == (3, 2) and r.multipoles["extinction"].shape[:3] == (3, 2, 2)
     assert np.allclose(r.multipoles["extinction"].sum(axis=(-2, -1)), r["extinction"], rtol=1e-12)
+
+
+@pytest.mark.parametrize("check", checks.CYLINDER_CHECKS, ids=lambda c: c.__name__)
+def test_cylinders(check):
+    assert_rows(check())
+
+
+def test_sphere_against_treams():
+    pytest.importorskip("treams")
+    assert_rows(checks.sphere_against_treams())
+
+
+def test_cylinder_refusals_and_polarizations():
+    radii, n = checks.CYLINDER
+    with pytest.raises(ValueError, match="scalar"):
+        F.focused_cylinders(radii, n, 3.0, ps.FocusedBeam(0.5, model="scalar"), kappa=checks.CYLINDER_KAPPA)
+    plain = F.focused_cylinders(radii, n, 3.0, ps.FocusedBeam(0.5, 0.2))
+    assert set(plain.by_polarization) == {"x", "y"}
+    r = F.focused_cylinders(radii, n, 3.0, [ps.FocusedBeam(0.5, 0.2, polarization=p) for p in ("left", "x")], kappa=checks.CYLINDER_KAPPA)
+    assert set(r.by_polarization) == {"x", "y", "left", "right"}
+    assert np.isclose(r["extinction"][0], r.by_polarization["left"]["extinction"][0], rtol=1e-14)
+    assert np.isclose(r["extinction"][1], r.by_polarization["x"]["extinction"][1], rtol=1e-14)
+
+
+def test_near_fields_refuse_circular_and_filled_pupils():
+    radii, n = checks.SPHERE
+    for beam in (ps.FocusedBeam(0.5, polarization="left"), ps.FocusedBeam(0.5, fill=1.0)):
+        with pytest.raises(NotImplementedError):
+            F.focused_field_spheres(radii, n, 3.0, beam, np.zeros((1, 3)))
