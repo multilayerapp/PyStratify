@@ -297,9 +297,9 @@ def symmetries():
             t, reverse = sol.t, sol.t[::-1]
             label = f"{name}, beta = {fraction} k"
             a, b = helicity_cross_widths(sol), helicity_cross_widths(mirror)
-            rows.append(row(label, "kappa -> -kappa: max |W_+(kappa) / W_-(-kappa) - 1| (ext, sca, abs)",
-                            max(abs(a[s][key] / b[o][key] - 1) for s, o in (("+", "-"), ("-", "+"))
-                                for key in ("extinction", "scattering", "absorption")), 1e-12))
+            rows.append(row(label, "kappa -> -kappa: max |W_+/-(kappa) - W_-/+(-kappa)| / ext (ext, sca, abs)",
+                            max(abs(a[s][key] - b[o][key]) / a[s]["extinction"] for s, o in (("+", "-"), ("-", "+"))
+                                for key in ("extinction", "scattering", "absorption")), 1e-13))
             rows.append(row(label, "mirror: max |t(-kappa)_m - D t(kappa)_-m D| / max |t|", relative(mirror.t, D @ reverse @ D), 1e-13))
             rows.append(row(label, "mirror: max |t_hel(-kappa)_m - X t_hel(kappa)_-m X| / max |t|",
                             relative(mirror.t_helicity, X @ sol.t_helicity[::-1] @ X), 1e-13))
@@ -329,8 +329,8 @@ def weak_chirality():
         h = helicity_cross_widths(solve_chiral_cylinder([0.012], [1.5 + 0.01j, 1.0], [kappa, 0], LAM))
         rows.append(flag(f"thin cylinder R = lambda/50, n = 1.5 + 0.01i, kappa = {kappa}", "absorption_+ > absorption_-",
                          h["circular_dichroism"] > 0))
-        h = helicity_cross_widths(solve_chiral_cylinder([0.012], [1.5 + 0.01j, 1.0], [np.conj(kappa) * -1, 0], LAM))
-        rows.append(flag(f"thin cylinder R = lambda/50, n = 1.5 + 0.01i, kappa = {-np.conj(kappa)}", "absorption_+ < absorption_-",
+        h = helicity_cross_widths(solve_chiral_cylinder([0.012], [1.5 + 0.01j, 1.0], [-kappa, 0], LAM))
+        rows.append(flag(f"thin cylinder R = lambda/50, n = 1.5 + 0.01i, kappa = {-kappa}", "absorption_+ < absorption_-",
                          h["circular_dichroism"] < 0))
     return rows
 
@@ -341,7 +341,7 @@ def robustness():
     rows = []
     cases = [
         ("50 um fibre at 6 um, n = 1.5 + 0.3i", [50.0], [1.5 + 0.3j, 1.0], 1e-3 * (1 + 1j), 6.0),
-        ("thick absorbing chiral shell (Im q d ~ 750)", [0.1, 20.0, 20.3], [1.5, 2 + 2j, 1.4, 1.0], 0.05 + 0.02j, LAM),
+        ("20 um absorbing chiral shell, n = 2 + 4i (Im k d ~ 830)", [0.1, 20.0, 20.3], [1.5, 2 + 4j, 1.4, 1.0], 0.05 + 0.02j, LAM),
     ]
     for name, radii, n, kappa_value, wavelength in cases:
         kappa = [kappa_value] * (len(n) - 1) + [0]
@@ -356,6 +356,15 @@ def robustness():
             ref = solve_cylinder(radii, n, wavelength, beta=beta)
             got = solve_chiral_cylinder(radii, n, np.zeros(len(n)), wavelength, beta=beta)
             rows.append(row(f"{name}, kappa = 0, beta = {fraction} k", "max |T - T_solve_cylinder| / max |T|", relative(got.t, ref.t), 1e-12))
+    # the core sits e^-830 behind the shell: the cylinder without it is the same scatterer, and the core keeps
+    # its (tiny) amplitudes as logarithms
+    radii, n, kappa = [0.1, 20.0, 20.3], [1.5, 2 + 4j, 1.4, 1.0], [0.05 + 0.02j] * 3 + [0]
+    sol = solve_chiral_cylinder(radii, n, kappa, LAM)
+    bare = solve_chiral_cylinder(radii[1:], n[1:], kappa[1:], LAM, m_max=int(sol.orders[-1]))
+    rows.append(row("20 um absorbing chiral shell: with and without the hidden core", "max |T - T_no core| / max |T|",
+                    relative(sol.t, bare.t), 1e-14))
+    rows.append(flag("20 um absorbing chiral shell: core amplitudes", "log |a_core| finite (exp underflows)",
+                     np.all(np.isfinite(sol.log_a[0])) and np.max(sol.log_a[0].real) < -400))
     return rows
 
 

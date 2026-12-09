@@ -33,9 +33,11 @@ reflection rho (outgoing per regular, scaled) across layer j multiplies its
 element (c, e) by exp(dlh_c - dlj_e), with dlh, dlj the changes of the
 logarithmic Hankel and Bessel scales of channel c, e across the layer (and the
 inward sweep by the transposed pattern).  For an achiral layer this is the
-achiral solver's scalar factor.  These factors never exceed one for passive
-layers, and amplitudes are recovered as element-wise logarithms, so thick
-absorbing shells and high orders neither overflow nor lose the amplitudes.
+achiral solver's scalar factor.  For passive layers these factors do not grow
+exponentially (both exponents fall across absorbing shells and at orders
+beyond the size parameter) and merely underflow to zero where the far side
+is invisible; the amplitudes are recovered as element-wise logarithms, so
+thick absorbing shells and high orders neither overflow nor lose them.
 """
 
 from __future__ import annotations
