@@ -153,3 +153,10 @@ there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.m
   unless the `benchmarks` extra is installed); a dense boundary-condition system with plain Bessel functions;
   the jump of tangential E and H at every interface; energy conservation; reciprocity, the β → −β and
   κ → −κ relations; the weak-chirality limit; a 50 µm fibre and an opaque shell.
+* `test_focused_chiral.py`: `focused_films`, `focused_spheres` and `focused_cylinders` with `kappa`, circular
+  pupils and the Gaussian fill, through `benchmarks/focused_chiral_checks.py`: κ = 0 on the new path against the
+  plain one; an achiral sample under left and right pupils; brute-force sums over the pupil (films), an S₁..S₄
+  superposition and projected beam coefficients (spheres), both signs of s_y solved explicitly (cylinders); the
+  narrow-cone limits against the plane-wave helicity cross sections and widths; lossless samples, κ → −κ, the
+  Koehler closed forms; treams with an offset focus (skipped unless the `benchmarks` extra is installed); and
+  the refusals.

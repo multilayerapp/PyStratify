@@ -68,6 +68,18 @@ from a metal needs l ≈ 500–1000. PyStratify keeps the physics and changes th
   channel c and its regular channel e. For an achiral layer this is the scalar factor of
   `solve_cylinder`, whose host basis, normalisation and signs the T-matrix keeps. Interior amplitudes
   are element-wise logarithms, as there.
+* **Focused beams on chiral samples and circular pupils** (`focused.py`). A circular pupil is a plane
+  wave of one helicity before the objective, and the aplanatic lens keeps the helicity of every ray
+  (i u × A = ±A on each ray), so a left pupil is helicity +1 throughout the cone. Films: each ray
+  takes the helicity R and T of `solve_chiral_films`, and a linear or unpolarized pupil half the trace
+  of the power kernel. Spheres: on the axis and under Koehler illumination the beam splits into its
+  two helicities incoherently, and helicity s meets an achiral sphere with the diagonal
+  (T₀₀ + s T₀₁, T₁₁ + s T₁₀); an offset beam couples the (TM, TE) block in full. Cylinders: the mirror
+  y → −y that the achiral code uses to double the rows +s_y turns a chiral cylinder into its
+  enantiomer, so the rows −s_y are taken from the rotation by π about the beam axis instead, which is
+  proper (t(−β)_m = t(β)_{−m}); with the focus on the plane x = 0 and under Koehler illumination that
+  is still a doubling, off it a second row. The Gaussian fill weights the pupil amplitude by
+  exp(−sin²θ / (f0 sin θ_max)²), normalized to unit power through the annulus.
 * **Decay rates of any source** (`rates.py`). In the emitter's layer a source (p, m, Q) drives
   each helicity channel s through q_s = p + i s m/Z plus (1/6)Q:∇; the direct field is the dyadic
   expansion of Tai, the reflected one follows from the 2 × 2 R, S of the layer evaluated scaled

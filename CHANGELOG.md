@@ -14,6 +14,15 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   normal and oblique incidence; its T-matrix is in `solve_cylinder`'s basis, so `cross_widths` and
   `cylinder_pattern` read it, and `helicity_cross_widths` gives the widths per helicity and their circular
   dichroism (`benchmarks/chiral_cylinder_checks.py`). Both are provisional API. No existing result changes.
+- **Focused beams on chiral samples, circular pupils and the Gaussian-filled pupil.** `focused_films`,
+  `focused_spheres` and `focused_cylinders` take `kappa` (the Pasteur chirality per region, as the plane-wave
+  solvers do), and `FocusedBeam` takes `polarization="left"` (helicity +1) or `"right"` and `fill`, the Gaussian
+  filling factor f0 of a laser on the objective's pupil (coherent illumination only). A chiral film goes through
+  `solve_chiral_films`, all-coherent or with one incoherent achiral window before the exit medium; spheres and
+  cylinders through `solve_chiral` and `solve_chiral_cylinder`, with the beam on or off the axis and under Koehler
+  illumination. The near-field functions `focused_field_*` refuse circular and filled pupils, which they would
+  have read as unpolarized. Results for plain beams on achiral samples are unchanged to the last bit
+  (`benchmarks/focused_chiral_checks.py`). `Problem` does not carry `kappa` yet.
 
 ## 0.12.2 — the two-point dyadic for an array of points
 
