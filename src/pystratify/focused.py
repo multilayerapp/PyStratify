@@ -12,7 +12,18 @@ for a pupil Jones vector (jx, jy): the Richards-Wolf polarization map, whose pow
 direction is uniform in sin^2 t, normalized so that Int |A|^2 dOmega = 1. Outgoing
 far-field amplitudes F (E ~ F exp(ikr)/r) are written in units of 2 pi/(i k): the beam's
 own is F = A, so every power below, Int |F|^2 dOmega, is a fraction of the beam's.
-"Unpolarized" averages the x and y pupil polarizations.
+"Unpolarized" averages the x and y pupil polarizations. A circular pupil, (jx, jy) = (1, +-i)/sqrt 2
+("left", "right"), makes every ray A(u) = a(t) exp(+-i f) (e_t +- i e_f)/sqrt 2 a plane wave of helicity +-1
+(i u x A = +-A, curl E = +-k E): left is helicity +1 in the convention of pystratify.chiral. The Gaussian-filled
+pupil (``FocusedBeam.fill`` = f0) has a(t)^2 = cos t exp(-2 sin^2 t / (f0 s2)^2) / N, normalized over the annulus.
+
+Chiral samples (``kappa``; D = eps E + i kappa H, B = mu H - i kappa E). Films: the cone average of
+:func:`~pystratify.chiral_planar.solve_chiral_films`, each ray's (p, s) Jones vector being its (e_t, e_f)
+components; over a full azimuth a linear pupil sees the mean of the two helicities. Spheres: the (TM, TE) T block of
+:func:`~pystratify.solve_chiral` acts on w = (beta, i alpha), whose helicity vectors are (1, +-1); on the axis and in
+Koehler illumination each helicity is an achiral sphere of diagonal (T00 + s T01, T11 + s T10). Cylinders: the
+oblique T of :func:`~pystratify.solve_chiral_cylinder` (the basis of solve_cylinder); a chiral cylinder has no
+mirror y -> -y, and the rows -s_y are the rows s_y of the beam rotated by pi about z (focus (-x, -y, z)).
 
 Films (laterally invariant): a stack never mixes plane-wave directions, so the detected
 power is the cone average of plane-wave T (transmission, inside the condenser's annulus,
@@ -186,7 +197,8 @@ class FocusedResult:
     ``absorption``, their per-order shares in ``multipoles`` (a list per beam when the beams mix the
     vector and scalar models, whose orders differ) and, for cylinders, every
     quantity per pupil polarization in ``by_polarization`` ('x' across the axis, 'y'
-    along it). ``diagnostics`` holds orders, quadrature errors and convergence.
+    along it; with chiral layers, circular pupils or a Gaussian fill in the call also
+    'left' and 'right'). ``diagnostics`` holds orders, quadrature errors and convergence.
     """
 
     detected: np.ndarray
