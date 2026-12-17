@@ -27,6 +27,18 @@ cylinder = ps.Problem("cylinders", [0.05, 0.1], [1.5, 2, 1], 0.6,
 widths = ps.solve_problem(cylinder)
 ```
 
+Chiral (Pasteur) regions take `kappa`, one value per region like `n`, in the package-wide convention
+D = εE + iκH, B = μH − iκE (helicity +1, `"left"`, sees n + κ); the half-spaces of a film and the host of a
+cylinder or sphere stay achiral. A chiral problem, or a plane wave of `polarization="left"` or `"right"` on any
+problem, returns the powers (films) or cross sections and widths (spheres, cylinders) of the requested
+polarization, `helicity` with those of each circular polarization, and `circular_dichroism` (left minus right):
+
+```python
+chiral_film = ps.Problem("films", [np.inf, 1.0, np.inf], [1, 1.5 + 0.05j, 1.4], 5.88,
+                         ps.PlaneWave(polarization="left"), kappa=[0, 2e-4 + 5e-5j, 0])
+cd = ps.solve_problem(chiral_film)["circular_dichroism"]["transmission"]  # -log10(T_left / T_right)
+```
+
 Lengths share one caller-selected unit; angles are radians. Film thickness arrays
 include infinite exteriors, and source positions are depth within the specified
 region (negative in the incident region). Radial arrays are increasing interface

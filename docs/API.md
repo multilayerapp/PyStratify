@@ -34,7 +34,7 @@ backend calls it); and the helpers that build *inputs* (sheets, Drude damping). 
 
 | name | kind | why frozen |
 |---|---|---|
-| `Problem` | class | the one problem description: geometry, dimensions, indices, wavelength, source |
+| `Problem` | class | the one problem description: geometry, dimensions, indices, wavelength, source; its `kappa` field (chiral regions) is provisional, with the chiral solvers it dispatches to |
 | `PlaneWave` | class | source |
 | `PointDipole` | class | source |
 | `FocusedBeam` | class | source |
@@ -72,11 +72,13 @@ functions that consume them are part of its contract.
 | `focused_field_cylinders` | function | backend |
 | `FocusedField` | class | what the three return |
 
-The names and the arguments above are frozen. Three additions to them are provisional until the unified
-`Problem` carries κ: the `kappa` argument of `focused_films`, `focused_spheres` and `focused_cylinders`
-(chiral layers, ruling 2), and `FocusedBeam`'s `polarization="left"` / `"right"` (helicity +1 / −1) and
-`fill` (the Gaussian filling factor of the pupil); `benchmarks/focused_chiral_checks.py`. The near-field
-functions refuse circular and filled pupils.
+The names and the arguments above are frozen. Three additions to them are provisional: the `kappa` argument
+of `focused_films`, `focused_spheres` and `focused_cylinders` (chiral layers, ruling 2), and `FocusedBeam`'s
+`polarization="left"` / `"right"` (helicity +1 / −1) and `fill` (the Gaussian filling factor of the pupil);
+`benchmarks/focused_chiral_checks.py`. The near-field functions refuse circular and filled pupils. `Problem`
+carries κ as well (its `kappa` field, `PlaneWave(polarization="left" | "right")` and the `helicity` and
+`circular_dichroism` entries of `solve_problem`'s result, `tests/test_problem_kappa.py`), provisional alike:
+the condition these additions waited for is met, and freezing them is left to the 1.0 contract.
 
 ### Spheres: scattering, fields, energy
 
@@ -147,9 +149,9 @@ yet; when they do, the shared form may live under `Problem`.
 | `CasimirPolder` | class | returned by `casimir_polder` |
 | `green_dyadic` | function | two-point Green's dyadic, `r2` one point or an array (M, 3) of points; README row, tested |
 | `GreenDyadic` | class | returned by `green_dyadic`: dyadics (3, 3), or (M, 3, 3) with `orders` and `converged` (M,) for an array of points |
-| `solve_chiral_films` | function | plane waves on a planar stack with chiral (Pasteur) layers, any angle, batched over wavelength and angle; the package-wide chirality convention (ruling 2); `benchmarks/chiral_planar_checks.py`. Provisional until the unified `Problem` carries κ |
+| `solve_chiral_films` | function | plane waves on a planar stack with chiral (Pasteur) layers, any angle, batched over wavelength and angle; the package-wide chirality convention (ruling 2); `benchmarks/chiral_planar_checks.py`; `solve_problem` dispatches a chiral film to it |
 | `ChiralFilmSolution` | class | returned by `solve_chiral_films` |
-| `solve_chiral_cylinder` | function | concentric cylinders with chiral layers, normal and oblique incidence; its `t` is `solve_cylinder`'s host basis; `benchmarks/chiral_cylinder_checks.py`. Provisional until the unified `Problem` carries κ |
+| `solve_chiral_cylinder` | function | concentric cylinders with chiral layers, normal and oblique incidence; its `t` is `solve_cylinder`'s host basis; `benchmarks/chiral_cylinder_checks.py`; `solve_problem` dispatches a chiral cylinder to it |
 | `ChiralCylinderSolution` | class | returned by `solve_chiral_cylinder` |
 | `helicity_cross_widths` | function | reads a `ChiralCylinderSolution`: widths per incident helicity and their circular dichroism, the cylinder analogue of `helicity_cross_sections` |
 

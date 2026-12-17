@@ -22,7 +22,16 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   cylinders through `solve_chiral` and `solve_chiral_cylinder`, with the beam on or off the axis and under Koehler
   illumination. The near-field functions `focused_field_*` refuse circular and filled pupils, which they would
   have read as unpolarized. Results for plain beams on achiral samples are unchanged to the last bit
-  (`benchmarks/focused_chiral_checks.py`). `Problem` does not carry `kappa` yet.
+  (`benchmarks/focused_chiral_checks.py`).
+- **`Problem` carries chirality** (`kappa`, one Pasteur parameter per region, the shape of `n`; provisional), and
+  `PlaneWave` takes `polarization="left"` (helicity +1) or `"right"` on every geometry. `solve_problem` sends a
+  chiral problem, or a circular plane wave, to `solve_chiral_films`, `solve_chiral` and `solve_chiral_cylinder`
+  (focused beams to the `focused_*` functions with their `kappa`): it returns the powers or cross sections (widths)
+  of the requested polarization, `helicity` with those of each circular polarization, and `circular_dichroism`;
+  cylinders give the pattern of a circular wave too. A film's half-spaces and a particle's host stay achiral, each
+  helicity must see a passive index, point sources and the near field of a focused beam on a chiral sample are
+  refused, and an all-zero `kappa` is the achiral problem, whose results are unchanged to the last bit
+  (`tests/test_problem_kappa.py`).
 
 ## 0.12.2 — the two-point dyadic for an array of points
 

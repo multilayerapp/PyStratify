@@ -153,6 +153,11 @@ there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.m
   unless the `benchmarks` extra is installed); a dense boundary-condition system with plain Bessel functions;
   the jump of tangential E and H at every interface; energy conservation; reciprocity, the β → −β and
   κ → −κ relations; the weak-chirality limit; a 50 µm fibre and an opaque shell.
+* `test_problem_kappa.py`: `Problem.kappa` and circular plane waves through `solve_problem`: every route against a
+  direct call of the solver it dispatches to (films, with and without an incoherent window; spheres; cylinders,
+  widths and pattern; focused beams), an all-zero κ bit for bit against the achiral problem, the exact
+  normal-incidence circular dichroism of a film, an achiral sample under left and right waves, the cylinder
+  pattern integrated over the azimuth against its scattering width, κ → −κ, and the refusals.
 * `test_focused_chiral.py`: `focused_films`, `focused_spheres` and `focused_cylinders` with `kappa`, circular
   pupils and the Gaussian fill, through `benchmarks/focused_chiral_checks.py`: κ = 0 on the new path against the
   plain one; an achiral sample under left and right pupils; brute-force sums over the pupil (films), an S₁..S₄

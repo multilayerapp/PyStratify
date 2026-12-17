@@ -8,6 +8,11 @@ import numpy as np
 
 @dataclass(frozen=True)
 class PlaneWave:
+    """A plane wave: ``angle`` of incidence (radians; None = normal incidence for films, perpendicular to the axis
+    for cylinders) and ``polarization``: ``"unpolarized"``, ``"s"`` or ``"p"`` (films), ``"axial-electric"`` or
+    ``"axial-magnetic"`` (cylinders), or circular on any geometry, ``"left"`` (helicity +1) or ``"right"``
+    (helicity -1), the helicities of the chiral solvers (``Problem.kappa``)."""
+
     angle: float | None = None
     polarization: str = "unpolarized"
     kind: str = field(default="plane_wave", init=False)
@@ -114,6 +119,17 @@ class FocusedBeam:
 
 @dataclass(frozen=True)
 class Problem:
+    """One wavelength of one geometry under one source, solved by :func:`~pystratify.solve_problem`.
+
+    ``dimensions``: film thicknesses (infinite half-spaces first and last) or the outer radii of a cylinder's or
+    sphere's regions (host last); ``n`` one index per region. ``coherence``: the film's per-region 'c'/'i' column.
+    ``kappa``: the Pasteur chirality per region, the shape of ``n``, in the package-wide convention
+    (D = eps E + i kappa H, B = mu H - i kappa E; helicity +1 sees n + kappa); the half-spaces of a film and the
+    host of a cylinder or sphere stay achiral, each helicity must see a passive index, and point sources refuse it.
+    An all-zero ``kappa`` is stored as None, the achiral problem. A chiral film takes an all-coherent stack or one
+    incoherent achiral layer directly before the exit medium.
+    """
+
     geometry: Literal["films", "cylinders", "spheres"]
     dimensions: object
     n: object
@@ -123,6 +139,7 @@ class Problem:
     order: int | None = None
     max_evaluations: int = 20000
     coherence: object = None
+    kappa: object = None
 
     def __post_init__(self):
         if self.geometry not in ("films", "cylinders", "spheres"):
@@ -150,6 +167,25 @@ class Problem:
             object.__setattr__(self, "coherence", coherence)
         if isinstance(self.source, FocusedBeam):
             check_focused(self.geometry, n, self.source)
+        if self.kappa is not None:
+            kappa = np.asarray(self.kappa, complex)
+            if kappa.shape != n.shape or np.any(~np.isfinite(kappa)):
+                raise ValueError("kappa takes one finite chirality parameter per region, the shape of n")
+            if not np.any(kappa != 0):
+                kappa = None
+            else:
+                exterior = (kappa[0], kappa[-1]) if self.geometry == "films" else (kappa[-1],)
+                if any(v != 0 for v in exterior):
+                    raise ValueError("the half-spaces of a film and the host of a cylinder or sphere must be achiral "
+                                     "(kappa = 0)")
+                if isinstance(self.source, PointDipole):
+                    raise ValueError("point sources need achiral media: chiral layers take plane waves and focused "
+                                     "beams")
+                helicity = np.stack((n + kappa, n - kappa))
+                if np.any(helicity == 0) or np.any(helicity.imag < 0):
+                    raise ValueError("each helicity must see a passive, nonzero index: Im(n +- kappa) >= 0")
+                kappa = kappa.copy()
+            object.__setattr__(self, "kappa", kappa)
         object.__setattr__(self, "n", n.copy())
         object.__setattr__(self, "dimensions", dimensions.copy())
 
