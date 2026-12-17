@@ -27,7 +27,8 @@ three geometries, with a [theory guide](https://multilayer.app/learn/index.html)
 - **Sources beyond the plane wave.** Electric and magnetic dipoles inside or outside the structure, with decay
   rates split into radiated, guided and absorbed power; focused beams as in FT-IR microspectroscopy,
   collimated laser beams and a film's confocal aperture; chiral (Pasteur) layers in all three geometries,
-  under plane waves and focused beams of either circular polarization.
+  under plane waves and focused beams of either circular polarization; what a spectrometer's artifacts and an
+  oriented film's linear anisotropy do to a measured absorbance and VCD.
 - **Spheres go further.** Absorbing, magnetic, gain and chiral (Pasteur) shells; 2D materials and Feibelman
   d-parameters on the interfaces; electric, magnetic, chiral and quadrupole emitters; angle-resolved far fields,
   near fields, stored energy, Casimir–Polder potentials and two-point Green's dyadics.

@@ -11084,6 +11084,66 @@
    "status": "suite (`benchmarks` extra)"
   },
   {
+   "id": "films-plane-wave-44",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "photometric artifacts (`pystratify.instrument`): thickness spread against a quadrature of 10^(−Ax); pinholes, stray light, detector compression against their formulas; slopes against central differences; the spread's first-order loss (ln 10/2)A² Var x",
+   "reference_kind": "analytic",
+   "quantity": "recorded absorbance and its slope",
+   "script": "`benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows`",
+   "tolerance": "1e-12 (spread), 1e-8 (slopes)",
+   "status": "suite"
+  },
+  {
+   "id": "films-plane-wave-45",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "FT-IR detector quadratic in the interferogram: no compression is the identity; the FFT pipeline against explicit cosine sums; a single line gives the monochromatic compression",
+   "reference_kind": "analytic",
+   "quantity": "recorded absorbance",
+   "script": "`benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows`",
+   "tolerance": "1e-10",
+   "status": "suite"
+  },
+  {
+   "id": "films-plane-wave-46",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "tilt factor 1/cos θ_f against `coh_tmm` through an index-matched, weakly absorbing film",
+   "reference_kind": "method",
+   "quantity": "absorbance against angle",
+   "script": "`benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows`",
+   "tolerance": "1e-9",
+   "status": "suite"
+  },
+  {
+   "id": "films-plane-wave-47",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "oriented film (Jones N-matrix with LD, LB, κ): the closed-form 2×2 sqrt and exp against scipy; an isotropic chiral film's 8πd Im κ/(λ ln 10) from the Jones matrix, `solve_chiral_films` and the PEM's calibrated 1f/dc",
+   "reference_kind": "method",
+   "quantity": "Jones matrix, ΔA",
+   "script": "`benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows`",
+   "tolerance": "1e-10",
+   "status": "suite"
+  },
+  {
+   "id": "films-plane-wave-48",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "PEM VCD instrument: no false VCD through an ideal instrument; first-order LD/LB artifact formulas against the full calculation, their error falling with the anisotropy; the turned-over film; a film on a mirror; a cone of rays against quad",
+   "reference_kind": "analytic",
+   "quantity": "apparent VCD and absorbance",
+   "script": "`benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows`",
+   "tolerance": "1e-14 (ideal); 5e-3 (first order)",
+   "status": "suite"
+  },
+  {
    "id": "films-dipole-1",
    "kind": "benchmark",
    "geometry": "films",
@@ -12094,6 +12154,18 @@
    "script": "`tests/nonlocal_reference.py` on `non-local`",
    "tolerance": "—",
    "status": "branch"
+  },
+  {
+   "id": "spheres-plane-wave-24",
+   "kind": "benchmark",
+   "geometry": "spheres",
+   "source": "plane_wave",
+   "reference": "lognormal size average (`pystratify.instrument.lognormal_average`) against the lognormal's moments and its area weight's exact tail",
+   "reference_kind": "analytic",
+   "quantity": "ensemble cross sections",
+   "script": "`benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows`",
+   "tolerance": "1e-6",
+   "status": "suite"
   },
   {
    "id": "spheres-dipole-1",

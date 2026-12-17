@@ -158,6 +158,11 @@ there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.m
   crossed once against the cone average and a single-pass integral, a mirror that re-images the beam,
   `aperture_flux` and `plate_aberration`; `focused_films` and `solve_problem` with an aperture,
   `best_collection_focus`, and the refusals.
+* `test_instrument.py`: `pystratify.instrument` through `benchmarks/instrument_checks.py`: the photometric
+  artifacts against quadratures and their formulas, the slopes, the FT-IR detector against explicit cosine sums
+  and a single line, the tilt factor against `coh_tmm`, the lognormal average against its moments; the oriented
+  film's Jones matrix against scipy, an isotropic chiral film against `solve_chiral_films`, the PEM's first-order
+  artifact formulas, the turned-over film, a film on a mirror, a cone of rays; the g scaling, and the refusals.
 * `test_collimated_beam.py`: `collimated_beam` through `benchmarks/collimated_checks.py`: the beam is the Gaussian-filled
   pupil of NA 6θ₀ and fill 1/6; films against an independent quadrature of plane-wave powers over
   exp(−2u/θ₀²) (transmission, off a metal, a chiral film); a sphere and a cylinder at the waist against

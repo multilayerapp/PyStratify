@@ -94,6 +94,13 @@ from a metal needs l ≈ 500–1000. PyStratify keeps the physics and changes th
   with its back face's Fresnel transmission and the phase of a relay corrected for the exit medium:
   the plate's spherical aberration. Reflections inside it are neglected (they return defocused by
   2 t_w / n_w).
+* **Instrument artifacts** (`instrument.py`). The photometric maps are closed forms, the thickness spread's
+  averages ⟨10^(−Ax)⟩ included (sinh(u)/u by its series below |u| = 1e-4). An oriented film's Jones matrix
+  exp(i k0 d N) uses the closed 2 × 2 square root and exponential (sinh(q)/q by its series below |q| = 1e-6),
+  against scipy's `sqrtm` and `expm` to 1e-12. The PEM's intensity is sampled at 64 equally spaced times of one
+  period and Fourier projected; that is exact to 1e-14 against 1024 samples, as the harmonics of
+  cos(δ0 sin ωt) fall as J_n(δ0). The FT-IR recording is an FFT round trip of the interferogram: each bin loses
+  about 1e-16 of the spectrum's peak, so a bin at 1 % of the peak keeps 1e-14 of its absorbance.
 * **Decay rates of any source** (`rates.py`). In the emitter's layer a source (p, m, Q) drives
   each helicity channel s through q_s = p + i s m/Z plus (1/6)Q:∇; the direct field is the dyadic
   expansion of Tai, the reflected one follows from the 2 × 2 R, S of the layer evaluated scaled

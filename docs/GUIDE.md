@@ -270,6 +270,52 @@ Köhler against cone averages of plane-wave results; the scalar coefficients aga
 forms; and the film near field's lateral integral against the cone-averaged plane-wave
 intensity (Parseval).
 
+## What the instrument does to a measurement
+
+`pystratify.instrument` turns a sample's true absorbance and circular dichroism into what a
+spectrometer records. Each photometric artifact maps the true absorbance A to the recorded one
+by the same function for both helicities, so the VCD is scaled by the slope and the dissymmetry
+g = ΔA/A by A f′(A)/f(A):
+
+```python
+import numpy as np
+from pystratify import instrument
+
+A = np.linspace(0.01, 2, 200)
+A_app, slope = instrument.photometric_absorbance(A, spread=0.2, pinholes=0.02, stray=0.01,
+                                                 compression=0.05, slope=True)
+g_scale = A * slope / A_app          # recorded g / true g
+```
+
+`spread` is a thickness non-uniformity over the beam (`distribution="uniform"`, a wedge, or
+`"gaussian"`, roughness); `pinholes` an uncovered area fraction; `stray` light that bypasses the
+sample; `compression` a detector whose response V = I(1 − βI) is compressed by b = βI_ref at the
+reference power (a QCL or dispersive instrument). In an FT-IR the same detector acts on the
+interferogram: `interferogram_absorbance(B, A, b)` records a single-beam spectrum `B` on a grid
+starting at zero wavenumber, with b the compression at the centre burst. `tilt_factor` is a tilted
+film's path, and `lognormal_average` averages particle cross sections over a lognormal size
+distribution.
+
+An oriented film carries linear dichroism and birefringence besides its chirality, and a
+polarization-modulation instrument turns them into a false VCD:
+
+```python
+wavelength = 1e4 / np.array([1690.0, 1700.0, 1710.0])                 # µm
+kappa = 1e-3 + 3e-4j
+eps = (1.5 + 0.03j)**2 * np.eye(2) + (0.02 + 0.01j) * instrument.axis_tensor(np.radians(30))
+J = instrument.oriented_film_jones(eps, 1.0, wavelength, kappa)       # Jones N-matrix, interfaces left out
+m = instrument.pem_apparent(J, wavelength, 1e4 / 1700,                # PEM a quarter wave at 1700 cm⁻¹
+                            static=(1e-3, 0.0),                       # residual retardance and its axis
+                            detector=(5e-3, 0.0))                     # polarization sensitivity p and axis
+m["vcd"], m["absorbance"]
+```
+
+`back_face` turns the film over, `transflection` puts it on a mirror (the double pass cancels its
+circular dichroism and keeps its LD·LB term), and `oriented_film_cone` returns the rays of an
+objective's cone with their weights, for `pem_apparent(..., weights=w)`. The module docstring
+gives the first-order formulas the full calculation is checked against
+(`benchmarks/instrument_checks.py`).
+
 ## Spheres in depth
 
 Which names are the stable 1.x surface and which are provisional, legacy or internal:

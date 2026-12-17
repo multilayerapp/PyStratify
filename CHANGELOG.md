@@ -44,6 +44,17 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   `aperture_flux` (the image-plane flux per azimuthal order), `best_collection_focus` and `plate_aberration`.
   `benchmarks/aperture_checks.py` checks it against a brute-force image plane (5e-14), the cone average of a
   wide aperture, a mirror that re-images the beam, and the plate's exact path.
+- **`pystratify.instrument`** (provisional submodule, its `__all__`): what an absorbance or VCD measurement does to
+  the sample's true values. `photometric_absorbance` gives the recorded absorbance and its slope under a thickness
+  spread (uniform or Gaussian: absorption flattening), pinholes, stray light and a detector compressed at the
+  reference power, in closed form; `interferogram_absorbance` the same quadratic detector acting on an FT-IR
+  interferogram; `tilt_factor` a tilted film's path; `lognormal_average` a size distribution's ensemble cross
+  sections. Oriented films at normal incidence: `oriented_film_jones` (Jones's N-matrix, LD and LB with the
+  package's κ), `oriented_film_cone` (a cone of rays), `back_face`, `transflection` (a film on a mirror), and a
+  polarization-modulation instrument with a residual retardance, a strained window and a polarization-sensitive
+  detector, demodulated at dc, 1f and 2f (`pem_signals`, `pem_apparent`). `benchmarks/instrument_checks.py`
+  checks the closed forms against quadratures, the FT-IR pipeline against explicit cosine sums, the chiral film
+  against `solve_chiral_films`, and the first-order LD/LB artifact formulas against the full calculation.
 
 ## 0.12.2 — the two-point dyadic for an array of points
 
