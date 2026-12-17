@@ -169,9 +169,16 @@ def cross_widths(solution, polarization="unpolarized"):
                 efficiency_absorption=(ext - sca) / (2 * solution.radii[-1]))
 
 
-def cylinder_pattern(solution, phi, polarization="unpolarized"):
+def cylinder_pattern(solution, phi, polarization="unpolarized", *, incident=None):
+    """Scattered power per unit angle at the observation angles ``phi`` for an incident ``polarization``, or for
+    the incident vector ``incident`` (unit power, in the basis of ``solution.t``'s columns: (1, 0) axial-electric,
+    (0, i) axial-magnetic), which then overrides it."""
     phase = np.exp(1j * np.asarray(phi)[:, None] * solution.orders[None])
     amplitudes = np.einsum("pm,mij->pij", phase, solution.t)
-    power = np.sum(np.abs(amplitudes) ** 2, axis=1)
-    columns = [0, 1] if polarization == "unpolarized" else [0 if polarization == "axial-electric" else 1]
-    return 2 / (np.pi * (2 * np.pi * solution.n[-1].real / solution.wavelength)) * np.mean(power[:, columns], axis=-1)
+    if incident is not None:
+        power = np.sum(np.abs(amplitudes @ np.asarray(incident)) ** 2, axis=-1)
+    else:
+        power = np.sum(np.abs(amplitudes) ** 2, axis=1)
+        columns = [0, 1] if polarization == "unpolarized" else [0 if polarization == "axial-electric" else 1]
+        power = np.mean(power[:, columns], axis=-1)
+    return 2 / (np.pi * (2 * np.pi * solution.n[-1].real / solution.wavelength)) * power

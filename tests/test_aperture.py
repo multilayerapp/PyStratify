@@ -74,3 +74,34 @@ def test_geometry_and_layout_refusals():
             ps.Problem(geometry, [1.0], [1.5, 1.0], LAM, beam)
     with pytest.raises(ValueError, match="incoherent layer"):
         ps.focused_films([1.0, 1.5, 1.43, 1.0], [inf, 1.0, 400.0, inf], LAM, beam, coherence="iici")
+
+
+def test_the_helpers_refuse_what_the_model_does_not_cover():
+    film_n, film_d = [1.0, 1.5, 1.5], [inf, 0.1, inf]
+    with pytest.raises(ValueError, match="NA must be smaller"):
+        ps.aperture_flux(film_n, film_d, LAM, ps.FocusedBeam(1.2, collection_na=1.2), [0.1])
+    with pytest.raises(ValueError, match="coherent, vector"):
+        ps.aperture_flux(film_n, film_d, LAM, ps.FocusedBeam(0.5, illumination="kohler", field_stop=10.0), [0.1])
+    with pytest.raises(ValueError, match="coherent, vector"):
+        ps.aperture_flux(film_n, film_d, LAM, ps.FocusedBeam(0.5, model="scalar"), [0.1])
+    with pytest.raises(ValueError, match="needs an aperture"):
+        ps.FocusedBeam(0.5, aperture_shape="square")
+
+
+def test_a_layout_the_aperture_cannot_take_is_refused_before_any_integration():
+    beam = ps.FocusedBeam(0.5, aperture=2.0)
+    n, d = [1.0, 1.5, 1.43, 1.0], [inf, 1.0, 400.0, inf]
+    with pytest.raises(ValueError, match="incoherent layer"):
+        ps.Problem("films", d, n, LAM, beam, coherence=("i", "i", "c", "i"))
+    with pytest.raises(ValueError, match="incoherent layer"):
+        ps.focused_films(n, d, LAM, [ps.FocusedBeam(0.5), beam], coherence="iici")
+
+
+def test_flux_takes_a_collection_focus_without_an_aperture():
+    film_n, film_d = [1.0, 1.5 + 0.01j, 1.43], [inf, 1.0, inf]
+    beam = ps.FocusedBeam(0.5)
+    radii = np.linspace(0.05, 3.0, 5)
+    moved = ps.aperture_flux(film_n, film_d, LAM, beam, radii, collection_focus=5.0, nodes=64)
+    same = ps.aperture_flux(film_n, film_d, LAM, replace(beam, aperture=1.0, collection_focus=5.0), radii, nodes=64)
+    for m in moved:
+        np.testing.assert_array_equal(moved[m], same[m])

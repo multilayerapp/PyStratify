@@ -184,3 +184,33 @@ def test_focused_problems_pass_kappa_through():
         with pytest.raises(ValueError, match="near fields of chiral"):
             ps.solve_problem(ps.Problem(geometry, radii, nr, LAM, ps.FocusedBeam(0.4), kappa=kr), outputs=("field",),
                              points=np.zeros((1, 3)))
+
+
+def test_sources_and_layouts_are_checked_when_the_problem_is_built():
+    with pytest.raises(ValueError, match="polarization"):
+        ps.PlaneWave(0.2, "lft")          # misspelt: never silently the unpolarized mean
+    with pytest.raises(ValueError, match="incoherent"):
+        ps.Problem("films", [np.inf, 1.0, 400.0, np.inf], [1.0, 1.5 + 0.05j, 1.43, 1.0], LAM, ps.PlaneWave(0.2),
+                   coherence=("i", "i", "c", "i"), kappa=[0, KAPPA, 0, 0])
+
+
+def test_a_circular_wave_keeps_every_key_of_the_achiral_result():
+    n, d = np.array([1.0, 1.5 + 0.05j, 1.43]), np.array([np.inf, 1.0, np.inf])
+    plain = ps.solve_problem(ps.Problem("films", d, n, LAM, ps.PlaneWave(0.4)))
+    left = ps.solve_problem(ps.Problem("films", d, n, LAM, ps.PlaneWave(0.4, "left")))
+    assert set(plain) <= set(left) and set(left["solution"]) == {"s", "p"}
+    args = ([0.6, 1.0], [1.5 + 0.05j, 2.0, 1.0])
+    plain = ps.solve_problem(ps.Problem("spheres", *args, LAM, ps.PlaneWave()))
+    left = ps.solve_problem(ps.Problem("spheres", *args, LAM, ps.PlaneWave(None, "left")))
+    assert set(plain) <= set(left)
+    np.testing.assert_array_equal(left["cross_sections"].ext, plain["cross_sections"].ext)
+
+
+def test_a_chiral_near_field_is_refused_before_the_powers_are_computed(monkeypatch):
+    def never(*args, **kwargs):
+        raise AssertionError("computed before refusing")
+
+    monkeypatch.setattr(ps.focused, "focused_spheres", never)
+    with pytest.raises(ValueError, match="near fields of chiral"):
+        ps.solve_problem(ps.Problem("spheres", [0.6], [1.5, 1.0], LAM, ps.FocusedBeam(0.4), kappa=[1e-3, 0]),
+                         outputs=("field",), points=np.zeros((1, 3)))

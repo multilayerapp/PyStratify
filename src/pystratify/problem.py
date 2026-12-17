@@ -17,6 +17,12 @@ class PlaneWave:
     polarization: str = "unpolarized"
     kind: str = field(default="plane_wave", init=False)
 
+    def __post_init__(self):
+        if self.polarization not in ("unpolarized", "s", "p", "axial-electric", "axial-magnetic", "left", "right"):
+            raise ValueError("polarization is unpolarized, s, p, axial-electric, axial-magnetic, left or right")
+        if self.angle is not None and (isinstance(self.angle, bool) or not np.isfinite(self.angle)):
+            raise ValueError("the angle of incidence is finite (radians), or None")
+
 
 @dataclass(frozen=True)
 class PointDipole:
@@ -116,6 +122,8 @@ class FocusedBeam:
             raise ValueError("a field stop applies to Koehler illumination only")
         if self.aperture_shape not in ("disc", "square"):
             raise ValueError("the aperture is a disc or a square")
+        if self.aperture is None and self.aperture_shape != "disc":
+            raise ValueError("an aperture shape needs an aperture")
         if self.aperture is not None:
             if isinstance(self.aperture, bool) or not np.isfinite(self.aperture) or self.aperture <= 0:
                 raise ValueError("the detector aperture needs a positive, finite size")
@@ -149,8 +157,10 @@ def collimated_beam(divergence, polarization="unpolarized", *, index=1.0, cut=6.
     Gaussian-filled pupil of filling factor 1/cut on an objective of NA index * cut * theta0, which drops
     exp(-2 cut^2) of the power (5e-32 at the default 6). A film sees its cone average; a sphere or a cylinder at
     the waist, a near-plane wave of peak irradiance 2 P / (pi w0^2) (benchmarks/collimated_checks.py).
-    ``options`` go to :class:`FocusedBeam` (``mode``, ``collection_na``, ``offset``, ...). The beam is round: an
-    astigmatic one (a ridge laser's fast and slow axes) is not built.
+    ``options`` go to :class:`FocusedBeam` (``mode``, ``collection_na``, ``offset``, ...). The beam is round. A
+    film sees an astigmatic one (half-angles theta_x, theta_y along a ridge laser's fast and slow axes) only through
+    its mean sin^2(theta), (theta_x^2 + theta_y^2) / 4, to first order: for circular or unpolarized light pass
+    ``divergence = sqrt((theta_x^2 + theta_y^2) / 2)``.
     """
     if isinstance(divergence, bool) or not np.isfinite(divergence) or divergence <= 0:
         raise ValueError("the divergence must be positive and finite")
@@ -211,6 +221,7 @@ class Problem:
             object.__setattr__(self, "coherence", coherence)
         if isinstance(self.source, FocusedBeam):
             check_focused(self.geometry, n, self.source)
+        aperture = isinstance(self.source, FocusedBeam) and self.source.aperture is not None
         if self.kappa is not None:
             kappa = np.asarray(self.kappa, complex)
             if kappa.shape != n.shape or np.any(~np.isfinite(kappa)):
@@ -230,6 +241,11 @@ class Problem:
                     raise ValueError("each helicity must see a passive, nonzero index: Im(n +- kappa) >= 0")
                 kappa = kappa.copy()
             object.__setattr__(self, "kappa", kappa)
+        if self.geometry == "films" and (self.kappa is not None or aperture):
+            from .chiral_planar import _window_index
+
+            _window_index(np.zeros(n.size) if self.kappa is None else self.kappa, self.coherence,
+                          "chiral films" if self.kappa is not None else "a detector aperture")
         object.__setattr__(self, "n", n.copy())
         object.__setattr__(self, "dimensions", dimensions.copy())
 

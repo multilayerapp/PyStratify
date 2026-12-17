@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import pystratify as ps  # noqa: E402
-from checks import close, report, row  # noqa: E402
+from checks import close, report  # noqa: E402
 from pystratify import aperture as AP  # noqa: E402
 from pystratify.chiral_planar import solve_chiral_films  # noqa: E402
 from pystratify.focused import _sine_weight  # noqa: E402
@@ -137,7 +137,7 @@ def brute(n, kappa, d, lam, beam, pol, coherence=None, n_u=96, n_phi=48, n_img=5
 
 
 def engine(n, kappa, d, lam, beam, pol, coherence=None, tolerance=1e-11):
-    return AP.aperture_power(n, kappa, d, lam, replace(beam, polarization=pol), coherence, tolerance=tolerance)[0]
+    return AP._aperture_power(n, d, lam, replace(beam, polarization=pol), coherence, kappa=kappa, tolerance=tolerance)[0]
 
 
 BRUTE_CASES = (

@@ -269,8 +269,10 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
 
     A beam with an ``aperture`` (coherent) is detected through it (:mod:`pystratify.aperture`):
     ``detected`` and ``reference`` are the powers through the aperture, focused at depth
-    ``offset[2]`` and collected at ``collection_focus``, converged to ``tolerance``
-    (``diagnostics['aperture_error']``, ``['aperture_nodes']``, ``['aperture_converged']``);
+    ``offset[2]`` and collected at ``collection_focus``, converged to ``tolerance`` relative to the power
+    (``diagnostics['aperture_error']``: the larger relative change of the sample's and the reference's power over
+    the last node doubling, ``['aperture_nodes']``, ``['aperture_converged']``; ``max_evaluations`` does not bound
+    it, the node count stops at 2048);
     ``reflectance``, ``transmittance`` and the absorptances stay the cone averages. The stacks
     are then all coherent, or end in one incoherent layer before the exit medium (a window
     crossed once, its internal reflections neglected).
@@ -296,12 +298,17 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
     chiral = None
     if kappa is not None:
         chiral = _chiral_film_stack(n, _per_wavelength(kappa, wavelength.size, thickness.size), thickness, coherence)
+    if any(beam.aperture is not None for beam in beams):
+        from .chiral_planar import _window_index
+
+        for _, d_stack, c_stack in stacks:      # before any integration: the layouts an aperture takes
+            _window_index(np.zeros(d_stack.size), c_stack, "a detector aperture")
 
     rows = []
     for beam in beams:
         if chiral is not None or _circular(beam) or beam.fill is not None:
             rows.append(_films_general(n, thickness, wavelength, beam, stacks, chiral, tolerance, max_evaluations))
-            _through_aperture(rows[-1], n, wavelength, beam, stacks, chiral, tolerance)
+            _through_aperture(rows[-1], wavelength, beam, stacks, chiral, tolerance)
             continue
         out = {k: np.full(wavelength.size, np.nan) for k in ("reflectance", "transmittance", "absorptance", "detected",
                                                                "reference", "error")}
@@ -342,7 +349,7 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
             out["error"][w], evaluations[w], converged[w] = total_error, total_evaluations, ok
         rows.append(dict(**out, layer_absorptance=layers,
                          diagnostics=dict(error=out["error"], evaluations=evaluations, converged=converged)))
-        _through_aperture(rows[-1], n, wavelength, beam, stacks, chiral, tolerance)
+        _through_aperture(rows[-1], wavelength, beam, stacks, chiral, tolerance)
     if any(beam.aperture is not None for beam in beams):
         # beams without an aperture in the same call: nothing to converge
         for row in rows:
@@ -352,20 +359,21 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
     return _result(rows, single, ("reflectance", "transmittance", "absorptance", "layer_absorptance"))
 
 
-def _through_aperture(row, n, wavelength, beam, stacks, chiral, tolerance):
+def _through_aperture(row, wavelength, beam, stacks, chiral, tolerance):
     """With ``beam.aperture``, replace a film row's detected and reference powers by those through the aperture
     (:mod:`pystratify.aperture`); the cone-averaged R, T and absorptances stay."""
     if beam.aperture is None:
         return
-    from .aperture import aperture_power
+    from .aperture import _aperture_power
 
     W = wavelength.size
     error, nodes, converged = np.zeros(W), np.zeros(W, int), np.ones(W, bool)
     for w, lam in enumerate(wavelength):
         for index, (n_stack, d_stack, c_stack) in enumerate(stacks):
             k_row = chiral[1][w] if index == 0 and chiral is not None else None
-            power, info = aperture_power(n_stack[w], k_row, d_stack, lam, beam, c_stack, tolerance=tolerance)
+            power, info = _aperture_power(n_stack[w], d_stack, lam, beam, c_stack, kappa=k_row, tolerance=tolerance)
             row["detected" if index == 0 else "reference"][w] = power
+            # the larger relative error of the sample's and the reference's powers
             error[w] = max(error[w], info["error"])
             nodes[w] = max(nodes[w], info["nodes"])
             converged[w] &= info["converged"]
@@ -374,24 +382,15 @@ def _through_aperture(row, n, wavelength, beam, stacks, chiral, tolerance):
 
 def _chiral_film_stack(n, kappa, thickness, coherence):
     """The stack as solve_chiral_films takes it: (n, kappa, thickness, window index or None), checked."""
-    if np.any(kappa[:, 0] != 0) or np.any(kappa[:, -1] != 0):
-        raise ValueError("the ambient and exit half-spaces must be achiral (kappa = 0)")
-    if coherence is None or all(c == "c" for c in tuple(coherence)[1:-1]):
-        return n, kappa, thickness, None
-    c = tuple(coherence)
-    if len(c) < 3 or c[-2] != "i" or any(v != "c" for v in c[1:-2]):
-        raise ValueError("chiral films take an all-coherent stack or one incoherent achiral layer directly before the "
-                         "exit medium (coherence ('i', 'c', ..., 'c', 'i', 'i')); pass kappa=None for an achiral stack "
-                         "with another incoherent layout")
-    if np.any(kappa[:, -2] != 0):
-        raise ValueError("the incoherent layer before the exit medium must be achiral (kappa = 0)")
-    return n, kappa, thickness, len(c) - 2
+    from .chiral_planar import _window_index
+
+    return n, kappa, thickness, _window_index(kappa, coherence)
 
 
 def _films_general(n, thickness, wavelength, beam, stacks, chiral, tolerance, max_evaluations):
     """One beam on the stacks: chiral layers (``chiral`` from _chiral_film_stack, else the sample through
     layered_response), circular pupils and the Gaussian fill; the cone average in sin^2 t with the pupil's weight."""
-    from .chiral_planar import helicity_jones, solve_chiral_films
+    from .chiral_planar import _window_args, helicity_jones, solve_chiral_films
     from .integration import integrate
     from .planar import layered_response
 
@@ -417,17 +416,11 @@ def _films_general(n, thickness, wavelength, beam, stacks, chiral, tolerance, ma
                 k_row = kappa[w]
                 kinks += [(v.real / ambient) ** 2 for v in np.concatenate((media + k_row, media - k_row))[1:]
                           if v.imag == 0]
-                if window is None:
-                    solve_args = (media, k_row, d_stack)
-                    solve_kwargs = {}
-                else:
-                    d_coherent = np.concatenate((d_stack[:window], [np.inf]))
-                    solve_args = (media[:window + 1], k_row[:window + 1], d_coherent)
-                    solve_kwargs = dict(window=(d_stack[window], media[-1]))
+                *solve_args, window_arg = _window_args(media, k_row, d_stack, window)
 
-                def integrand(u, solve_args=solve_args, solve_kwargs=solve_kwargs):
+                def integrand(u, solve_args=solve_args, window_arg=window_arg):
                     theta = np.arcsin(np.sqrt(u))
-                    sol = solve_chiral_films(*solve_args, lam, theta, **solve_kwargs)
+                    sol = solve_chiral_films(*solve_args, lam, theta, window=window_arg)
                     if jones is None:
                         r = 0.5 * np.trace(sol.reflectance_kernel).real
                         t = 0.5 * np.trace(sol.transmittance_kernel).real

@@ -288,7 +288,7 @@ g_scale = A * slope / A_app          # recorded g / true g
 ```
 
 `spread` is a thickness non-uniformity over the beam (`distribution="uniform"`, a wedge, or
-`"gaussian"`, roughness); `pinholes` an uncovered area fraction; `stray` light that bypasses the
+`"gaussian"`, roughness, cut at zero thickness); `pinholes` an uncovered area fraction; `stray` light that bypasses the
 sample; `compression` a detector whose response V = I(1 − βI) is compressed by b = βI_ref at the
 reference power (a QCL or dispersive instrument). In an FT-IR the same detector acts on the
 interferogram: `interferogram_absorbance(B, A, b)` records a single-beam spectrum `B` on a grid

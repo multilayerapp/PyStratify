@@ -28,10 +28,13 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   chiral problem, or a circular plane wave, to `solve_chiral_films`, `solve_chiral` and `solve_chiral_cylinder`
   (focused beams to the `focused_*` functions with their `kappa`): it returns the powers or cross sections (widths)
   of the requested polarization, `helicity` with those of each circular polarization, and `circular_dichroism`;
-  cylinders give the pattern of a circular wave too. A film's half-spaces and a particle's host stay achiral, each
-  helicity must see a passive index, point sources and the near field of a focused beam on a chiral sample are
-  refused, and an all-zero `kappa` is the achiral problem, whose results are unchanged to the last bit
-  (`tests/test_problem_kappa.py`).
+  cylinders give the pattern of a circular wave too (`cylinder_pattern` takes an `incident` vector for it). An
+  achiral film or sphere under a circular wave keeps every key of its achiral result. A film's half-spaces and a
+  particle's host stay achiral, each helicity must see a passive index, point sources and the near field of a
+  focused beam on a chiral sample are refused, and an all-zero `kappa` is the achiral problem, whose results are
+  unchanged to the last bit (`tests/test_problem_kappa.py`). `PlaneWave` now refuses a polarization it does not
+  know (a sphere used to ignore it), and a chiral film's or a detector aperture's coherence layout is checked
+  when the `Problem` is built.
 - **`collimated_beam(divergence)`** (provisional): a collimated Gaussian (laser) beam of far-field 1/e² half-angle
   θ₀, as the coherent `FocusedBeam` whose angular spectrum is exp(−2 sin²θ/θ₀²): NA 6θ₀ with the Gaussian fill
   1/6. Films see its cone average (against an independent quadrature to 1e-15); a sphere or a cylinder at the
@@ -41,16 +44,17 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   the reference through a pinhole, field stop or pixel in the image plane. The coherent beam's collected plane
   waves interfere there through the stack's Jones matrix, so the focus depth (`offset[2]`) and the condenser's
   focus matter; a thick incoherent window is crossed once with its spherical aberration. New
-  `aperture_flux` (the image-plane flux per azimuthal order), `best_collection_focus` and `plate_aberration`.
+  `aperture_flux` (the image-plane flux per azimuthal order, at any condenser focus), `best_collection_focus` and
+  `plate_aberration`; they take coherent, vector beams whose apertures fit the media.
   `benchmarks/aperture_checks.py` checks it against a brute-force image plane (5e-14), the cone average of a
   wide aperture, a mirror that re-images the beam, and the plate's exact path.
 - **`pystratify.instrument`** (provisional submodule, its `__all__`): what an absorbance or VCD measurement does to
   the sample's true values. `photometric_absorbance` gives the recorded absorbance and its slope under a thickness
-  spread (uniform or Gaussian: absorption flattening), pinholes, stray light and a detector compressed at the
+  spread (uniform, or Gaussian cut at zero thickness: absorption flattening), pinholes, stray light and a detector compressed at the
   reference power, in closed form; `interferogram_absorbance` the same quadratic detector acting on an FT-IR
   interferogram; `tilt_factor` a tilted film's path; `lognormal_average` a size distribution's ensemble cross
   sections. Oriented films at normal incidence: `oriented_film_jones` (Jones's N-matrix, LD and LB with the
-  package's κ), `oriented_film_cone` (a cone of rays), `back_face`, `transflection` (a film on a mirror), and a
+  package's κ; metal-like tensors too), `oriented_film_cone` (a cone of rays), `back_face`, `transflection` (a film on a mirror), and a
   polarization-modulation instrument with a residual retardance, a strained window and a polarization-sensitive
   detector, demodulated at dc, 1f and 2f (`pem_signals`, `pem_apparent`). `benchmarks/instrument_checks.py`
   checks the closed forms against quadratures, the FT-IR pipeline against explicit cosine sums, the chiral film

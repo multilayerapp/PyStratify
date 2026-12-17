@@ -62,6 +62,33 @@ def helicity_jones(s):
     return np.array([1.0, 1.0j * s]) / np.sqrt(2.0)
 
 
+def _window_index(kappa, coherence, what="chiral films"):
+    """Check that a film stack has the layout :func:`solve_chiral_films` takes and return the region index of its
+    incoherent window, or None when it is all coherent. ``kappa`` (..., L): per region, achiral half-spaces;
+    ``coherence``: the film's 'c'/'i' column or None. ``what`` names the caller in the error."""
+    kappa = np.asarray(kappa)
+    if np.any(kappa[..., 0] != 0) or np.any(kappa[..., -1] != 0):
+        raise ValueError("the ambient and exit half-spaces must be achiral (kappa = 0)")
+    if coherence is None or all(c == "c" for c in tuple(coherence)[1:-1]):
+        return None
+    c = tuple(coherence)
+    if len(c) < 3 or c[-2] != "i" or any(v != "c" for v in c[1:-2]):
+        raise ValueError(f"{what} take an all-coherent stack or one incoherent layer directly before the exit medium "
+                         "(coherence ('i', 'c', ..., 'c', 'i', 'i'))")
+    if np.any(kappa[..., -2] != 0):
+        raise ValueError("the incoherent layer before the exit medium must be achiral (kappa = 0)")
+    return len(c) - 2
+
+
+def _window_args(n, kappa, thickness, window):
+    """``(n, kappa, thickness, window)`` as :func:`solve_chiral_films` takes them for one wavelength's row, the
+    stack cut at the incoherent ``window`` region (from :func:`_window_index`; None: the stack as given)."""
+    if window is None:
+        return n, kappa, thickness, None
+    return (n[:window + 1], kappa[:window + 1], np.concatenate((thickness[:window], [np.inf])),
+            (float(thickness[window]), complex(n[-1])))
+
+
 # ---------------------------------------------------------------- batched 2 x 2 algebra
 
 def _inv2(m):
@@ -336,7 +363,7 @@ def solve_chiral_films(n, kappa, thickness, wavelength, angle=0.0, *, mu=None, w
         K_R = np.conj(np.swapaxes(r_ps, -1, -2)) @ r_ps
         K_T = np.conj(np.swapaxes(t_ps, -1, -2)) @ (D[..., :, None] * t_ps)
     else:
-        K_R, K_T = _window_kernels(layers, n_arr, kappa_arr, mu_arr, window, k0, kx, f_in,
+        K_R, K_T = _window_kernels(layers, n_arr, window, k0, kx, f_in,
                                    r_ps, t_ps, _to_ps(S12), _to_ps(S22))
 
     def shape(a):
@@ -348,7 +375,7 @@ def solve_chiral_films(n, kappa, thickness, wavelength, angle=0.0, *, mu=None, w
                               reflectance_kernel=shape(K_R), transmittance_kernel=shape(K_T))
 
 
-def _window_kernels(layers, n_arr, kappa_arr, mu_arr, window, k0, kx, f_in, r_ps, t1, r1_below, t_up):
+def _window_kernels(layers, n_arr, window, k0, kx, f_in, r_ps, t1, r1_below, t_up):
     """Reflectance and transmittance kernels with an incoherent window (the last layer) before the exit medium."""
     d_w, n_exit = window
     d_w = float(d_w)

@@ -1,5 +1,7 @@
 """Shared source normalization, efficiencies and observable assembly."""
 
+from dataclasses import replace
+
 import numpy as np
 
 from .problem import FocusedBeam, PlaneWave, PointDipole
@@ -65,6 +67,11 @@ def solve_focused(problem, outputs=("rates",), *, points=None, reference=None):
     from . import focused
 
     geometry, beam, n, d, wavelength = problem.geometry, problem.source, problem.n, problem.dimensions, problem.wavelength
+    if "field" in outputs:
+        if points is None:
+            raise ValueError("a near field needs points")
+        if problem.kappa is not None:
+            raise ValueError("near fields of chiral samples under a focused beam are not built")
     if geometry == "films":
         stack = None
         if reference is not None:
@@ -88,10 +95,6 @@ def solve_focused(problem, outputs=("rates",), *, points=None, reference=None):
                by_polarization={p: {k: v[0] for k, v in values.items()} for p, values in result.by_polarization.items()},
                diagnostics={k: v[0] for k, v in result.diagnostics.items()})
     if "field" in outputs:
-        if points is None:
-            raise ValueError("a near field needs points")
-        if problem.kappa is not None:
-            raise ValueError("near fields of chiral samples under a focused beam are not built")
         function = dict(films=focused.focused_field_films, spheres=focused.focused_field_spheres,
                         cylinders=focused.focused_field_cylinders)[geometry]
         out["field"] = function(*((n, d) if geometry == "films" else (d, n)), wavelength, beam, points)
@@ -108,12 +111,14 @@ def solve_problem(problem, outputs=("rates",), *, theta=None, phi=0, points=None
 
     A chiral problem (``problem.kappa``) or a circular plane wave (``"left"``, ``"right"``) goes
     to the chiral solvers, :func:`~pystratify.solve_chiral_films`, :func:`~pystratify.solve_chiral`
-    and :func:`~pystratify.solve_chiral_cylinder`: ``solution`` is theirs, the geometry's powers or
-    cross sections (widths) are those of the requested polarization (unpolarized: the mean of the
-    two helicities, equal to that of any two orthogonal polarizations), and ``helicity`` holds them
-    for ``"left"`` (helicity +1) and ``"right"`` (helicity -1), with ``circular_dichroism``, left
-    minus right (films also give the decadic -log10 of the left-to-right ratio in transmission and
-    reflection). An achiral problem under a circular plane wave gives equal helicities.
+    and :func:`~pystratify.solve_chiral_cylinder`: the geometry's powers or cross sections (widths)
+    are those of the requested polarization (unpolarized: the mean of the two helicities, equal to
+    that of any two orthogonal polarizations), and ``helicity`` holds them for ``"left"`` (helicity
+    +1) and ``"right"`` (helicity -1), with ``circular_dichroism``, left minus right (films also
+    give the decadic -log10 of the left-to-right ratio in transmission and reflection). Every key of
+    the achiral result stays: an achiral film or sphere under a circular plane wave returns its
+    achiral result (``solution`` the achiral solver's; equal helicities) with these added; a chiral
+    one, or any cylinder, has the chiral solver's ``solution``.
     """
     geometry, source, n, d, wavelength = problem.geometry, problem.source, problem.n, problem.dimensions, problem.wavelength
     if isinstance(source, FocusedBeam):
@@ -222,27 +227,16 @@ def _chiral_plane_wave(problem, theta=None):
     polarization = source.polarization
     if geometry == "films":
         if problem.kappa is None:
-            # an achiral stack does not mix p and s: either helicity sees the mean of the two, through the
-            # coherence column as given
-            from .planar import coh_tmm, layered_response
-            angle = 0 if source.angle is None else source.angle
-            incoherent = problem.coherence is not None and "i" in problem.coherence[1:-1]
-            solutions = {p: (layered_response(p, n, d, problem.coherence, angle, wavelength) if incoherent
-                             else coh_tmm(p, n, d, angle, wavelength)) for p in ("s", "p")}
-            R = float(np.mean([s["R"] for s in solutions.values()]))
-            T = float(np.mean([s["T"] for s in solutions.values()]))
-            pair = dict(reflectance=R, transmittance=T, absorptance=1 - R - T)
-            return dict(solution=solutions, **pair, helicity=dict(left=dict(pair), right=dict(pair)),
+            # an achiral stack does not mix p and s: either helicity sees the unpolarized mean of the two, through
+            # the coherence column as given
+            result = solve_problem(replace(problem, source=replace(source, polarization="unpolarized")))
+            pair = {k: float(result[k]) for k in ("reflectance", "transmittance", "absorptance")}
+            return dict(result, **pair, helicity=dict(left=dict(pair), right=dict(pair)),
                         circular_dichroism=dict(absorptance=0.0, transmission=0.0, reflection=0.0))
-        from .chiral_planar import solve_chiral_films
-        from .focused import _chiral_film_stack
-        _, _, _, window = _chiral_film_stack(n[None], kappa[None], d, problem.coherence)
+        from .chiral_planar import _window_args, _window_index, solve_chiral_films
+        *stack, window = _window_args(n, kappa, d, _window_index(kappa, problem.coherence))
         angle = 0.0 if source.angle is None else source.angle
-        if window is None:
-            sol = solve_chiral_films(n, kappa, d, wavelength, angle)
-        else:
-            sol = solve_chiral_films(n[:window + 1], kappa[:window + 1], np.concatenate((d[:window], [np.inf])),
-                                     wavelength, angle, window=(d[window], n[-1]))
+        sol = solve_chiral_films(*stack, wavelength, angle, window=window)
         R_h, T_h = sol.R, sol.T
         if polarization in ("s", "p"):
             index = 0 if polarization == "p" else 1
@@ -257,14 +251,15 @@ def _chiral_plane_wave(problem, theta=None):
                                             reflection=float(sol.cd_reflection)))
     if geometry == "spheres":
         from .chiral import solve_chiral
-        from .farfield import helicity_cross_sections
+        from .farfield import cross_sections, helicity_cross_sections
         from .solver import solve
         sol = (solve(d, n, wavelength, l_max=problem.order) if problem.kappa is None
                else solve_chiral(d, n, kappa, wavelength, l_max=problem.order))
         h = helicity_cross_sections(sol)
         values = dict(extinction=h.ext[0], scattering=h.sca[0], absorption=h.abs[0])
         helicity = {name: {k: float(v[c]) for k, v in values.items()} for name, c in _CIRCULAR.items()}
-        return dict(solution=sol, helicity_cross_sections=h,
+        achiral = {} if problem.kappa is not None else dict(cross_sections=cross_sections(sol))
+        return dict(solution=sol, **achiral, helicity_cross_sections=h,
                     **{k: float(_pick(v, polarization)) for k, v in values.items()}, helicity=helicity,
                     circular_dichroism=dict(extinction=float(h.cd_ext[0]), scattering=float(h.cd_sca[0]),
                                             absorption=float(h.cd_abs[0])))
@@ -278,12 +273,6 @@ def _chiral_plane_wave(problem, theta=None):
     widths = helicity[polarization] if polarization in _CIRCULAR else cross_widths(sol, polarization)
     result = dict(solution=sol, **widths, helicity=helicity, circular_dichroism=h["circular_dichroism"])
     if theta is not None:
-        if polarization in _CIRCULAR:
-            v = INCIDENT["helicity+" if polarization == "left" else "helicity-"]
-            phase = np.exp(1j * np.asarray(theta)[:, None] * sol.orders[None])
-            amplitudes = np.einsum("pm,mij->pij", phase, sol.t) @ v
-            k = 2 * np.pi * n[-1].real / wavelength
-            result["pattern"] = 2 / (np.pi * k) * np.sum(np.abs(amplitudes) ** 2, axis=-1)
-        else:
-            result["pattern"] = cylinder_pattern(sol, theta, polarization)
+        incident = INCIDENT.get({"left": "helicity+", "right": "helicity-"}.get(polarization))
+        result["pattern"] = cylinder_pattern(sol, theta, polarization, incident=incident)
     return result

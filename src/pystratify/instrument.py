@@ -9,9 +9,10 @@ A f'(A) / f(A) = d ln f / d ln A.
 Artifacts (each a parameter of :func:`photometric_absorbance`; zero is absent):
 
 * ``spread``, ``distribution``: the thickness varies over the illuminated area as d = d_mean x, x uniform on
-  [1 - w, 1 + w] (``"uniform"``, a wedge) or Gaussian of relative rms w (``"gaussian"``, roughness; negative
-  thicknesses neglected, w <~ 0.3): the area-averaged transmission <10^(-A x)> (Duysens' absorption flattening),
-  in closed form, e^(-a) sinh(a w)/(a w) and exp(-a + a^2 w^2 / 2), a = A ln 10;
+  [1 - w, 1 + w] (``"uniform"``, a wedge) or Gaussian of relative rms w cut at zero thickness (``"gaussian"``,
+  roughness): the area-averaged transmission <10^(-A x)> (Duysens' absorption flattening), in closed form,
+  e^(-a) sinh(a w)/(a w) and exp(-a + a^2 w^2 / 2) Phi((1 - a w^2) / w) / Phi(1 / w), a = A ln 10, Phi the normal
+  distribution function (the cut matters once a w^2 nears 1);
 * ``pinholes``: an area fraction p of the beam misses the sample (voids, cracks): p + (1 - p) T;
 * ``stray``: a fraction s of the reference power reaches the detector without crossing the sample, in the sample
   and the reference measurement alike: (T + s) / (1 + s);
@@ -45,7 +46,7 @@ checks them against the full calculation).
 
 import numpy as np
 from scipy.integrate import trapezoid
-from scipy.special import ndtr
+from scipy.special import log_ndtr, ndtr
 
 __all__ = ["photometric_absorbance", "interferogram_absorbance", "tilt_factor", "lognormal_average", "axis_tensor",
            "oriented_film_jones", "oriented_film_cone", "back_face", "transflection", "retarder", "pem_signals",
@@ -61,8 +62,11 @@ def _mean_transmission(A, spread, distribution):
         m = np.exp(-a)
         return m, -LN10 * m
     if distribution == "gaussian":
-        m = np.exp(-a + 0.5 * (a * spread) ** 2)
-        return m, LN10 * m * (-1 + a * spread**2)
+        # x ~ N(1, w^2) cut at x = 0: log m = -a + (a w)^2 / 2 + log Phi(z) - log Phi(1 / w), z = (1 - a w^2) / w
+        z = (1 - a * spread**2) / spread
+        m = np.exp(-a + 0.5 * (a * spread) ** 2 + log_ndtr(z) - log_ndtr(1 / spread))
+        mills = np.exp(-0.5 * z**2 - 0.5 * np.log(2 * np.pi) - log_ndtr(z))       # phi(z) / Phi(z)
+        return m, LN10 * m * (-1 + a * spread**2 - spread * mills)
     if distribution != "uniform":
         raise ValueError("the thickness distribution is uniform or gaussian")
     u = a * spread
@@ -110,7 +114,8 @@ def interferogram_absorbance(spectrum, absorbance, compression):
     ``absorbance``: the sample's true absorbance on the same grid; ``compression``: b = beta I_ref(0), the
     compression at the reference's centre burst. The double-sided interferogram I(x) = sum B + sum B cos(2 pi nu x)
     of each single beam goes through the detector and back to a spectrum; returns -log10(sample / reference) on the
-    grid (NaN where the reference is zero)."""
+    grid: NaN where the reference is zero, and where the detector's distortion drives a weak bin's recorded spectrum
+    negative."""
     B = np.asarray(spectrum, float)
     A = np.asarray(absorbance, float)
     if B.ndim != 1 or A.shape != B.shape or B.size < 3:
@@ -131,7 +136,9 @@ def interferogram_absorbance(spectrum, absorbance, compression):
         return np.fft.rfft(i - beta * i**2).real / (B.size - 1)
 
     with np.errstate(divide="ignore", invalid="ignore"):
-        return -np.log10(recorded(interferogram(B * 10 ** (-A))) / recorded(reference))
+        out = -np.log10(recorded(interferogram(B * 10 ** (-A))) / recorded(reference))
+    out[B == 0] = np.nan     # the detector's harmonics put power there in both beams: no absorbance to record
+    return out
 
 
 def lognormal_average(radii, values, median, sigma):
@@ -192,10 +199,17 @@ def _expm2(M):
 
 
 def _sqrtm2(E):
-    """Principal square root of a stack of 2 x 2 matrices: (E + sqrt(det E)) / sqrt(tr E + 2 sqrt(det E))."""
-    sd = np.sqrt(E[..., 0, 0] * E[..., 1, 1] - E[..., 0, 1] * E[..., 1, 0] + 0j)
-    t = np.sqrt(E[..., 0, 0] + E[..., 1, 1] + 2 * sd)
-    return (E + sd[..., None, None] * np.eye(2)) / t[..., None, None]
+    """Principal square root of a stack of 2 x 2 matrices from their eigenvalues l1, l2: (E + s I) / t, s = r1 r2,
+    t = r1 + r2, r = sqrt(l) principal (t vanishes only for E = 0). sqrt(det E) alone is not r1 r2 once an
+    eigenvalue has a negative real part (a metal or reststrahlen band)."""
+    E = np.asarray(E, complex)
+    half = 0.5 * (E[..., 0, 0] + E[..., 1, 1])
+    det = E[..., 0, 0] * E[..., 1, 1] - E[..., 0, 1] * E[..., 1, 0]
+    disc = np.sqrt(half**2 - det)
+    l1 = np.where(np.abs(half + disc) >= np.abs(half - disc), half + disc, half - disc)    # the larger in modulus
+    l2 = np.where(l1 != 0, det / np.where(l1 != 0, l1, 1), 0)                             # no cancellation
+    r1, r2 = np.sqrt(l1), np.sqrt(l2)
+    return (E + (r1 * r2)[..., None, None] * np.eye(2)) / (r1 + r2)[..., None, None]
 
 
 def _film_inputs(eps, thickness, wavelength):
@@ -229,7 +243,8 @@ def oriented_film_jones(eps, thickness, wavelength, kappa=None):
 def oriented_film_cone(eps, thickness, wavelength, na, obscuration=0.0, kappa=None, *, index=None, n_u=8, n_psi=16):
     """Pupil-to-pupil Jones matrices of the rays of an aplanatic cone through an oriented film, interfaces left out:
     ``(J (W, R, 2, 2), weights (R,))``, rays uniform in u = sin^2(theta) (air) between ``obscuration`` and ``na``,
-    to be added in power (a laterally invariant film; :func:`pem_signals` takes ``weights``).
+    to be added in power (a laterally invariant film; :func:`pem_signals` takes ``weights``); 0 <= ``obscuration``
+    < ``na`` < 1.
 
     A ray at polar angle theta and azimuth psi carries the pupil field into its local (p, s) basis, R(-psi), and back,
     and inside the film travels at sin(theta_f) = sin(theta) / ``index`` (default Re sqrt of the mean of eps's
@@ -238,8 +253,8 @@ def oriented_film_cone(eps, thickness, wavelength, na, obscuration=0.0, kappa=No
     out-of-plane response equal to the in-plane mean); the isotropic chirality is the same in every transverse
     basis."""
     wavelength, eps = _film_inputs(eps, thickness, wavelength)
-    if not 0 <= obscuration < na or int(n_u) != n_u or int(n_psi) != n_psi or n_u < 1 or n_psi < 1:
-        raise ValueError("the cone runs 0 <= obscuration < na, with n_u, n_psi positive integers")
+    if not 0 <= obscuration < na < 1 or int(n_u) != n_u or int(n_psi) != n_psi or n_u < 1 or n_psi < 1:
+        raise ValueError("the cone runs 0 <= obscuration < na < 1 (in air), with n_u, n_psi positive integers")
     eps_iso = 0.5 * (eps[:, 0, 0] + eps[:, 1, 1])
     d_eps = eps - eps_iso[:, None, None] * np.eye(2)
     index = np.sqrt(eps_iso).real if index is None else np.broadcast_to(np.asarray(index, float), wavelength.shape)

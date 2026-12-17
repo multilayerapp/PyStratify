@@ -5,19 +5,21 @@
 What this script checks:
 
 * **each artifact against its definition**: the thickness spread against an adaptive quadrature (scipy's ``quad``)
-  of 10^(-A x) over the uniform and the Gaussian distribution of x; pinholes, stray light and the detector's
+  of 10^(-A x) over the uniform and the Gaussian distribution of x (cut at x = 0, also where A ln 10 w^2 > 1 and the
+  uncut average would turn over); pinholes, stray light and the detector's
   compression against their transmission formulas; stray light is pinholes of area s / (1 + s); the artifacts
   compose as the area average, the bypass, the detector;
 * **slopes**: the analytic dA_app/dA against a central difference, for each artifact and all four together;
 * **first order**: a small thickness spread lowers the absorbance by (ln 10 / 2) A^2 Var(x);
-* **the FT-IR detector on the interferogram**: no compression returns the true absorbance; the FFT pipeline equals
+* **the FT-IR detector on the interferogram**: no compression returns the true absorbance; NaN wherever the
+  reference is zero; the FFT pipeline equals
   the same recording written out as explicit cosine sums; a single-line source reproduces the monochromatic
   compression -log10[T (1 - b T) / (1 - b)] (the quadratic detector's cos term of a one-line interferogram);
 * **the tilt factor** against ``planar.coh_tmm`` through an index-matched, weakly absorbing film, and Snell's law;
 * **the lognormal size average** against the lognormal's moments <R^k> = m^k exp(k^2 sigma^2 / 2) and the exact
   tail of its area weight;
 * **the oriented film's Jones matrix**: the closed-form 2 x 2 square root and exponential against scipy's ``sqrtm``
-  and ``expm`` (anisotropic, nearly and exactly isotropic); an isotropic chiral film's Delta A = 8 pi d Im(kappa) /
+  and ``expm`` (anisotropic, nearly and exactly isotropic, and metal-like, Re(eps) < 0); an isotropic chiral film's Delta A = 8 pi d Im(kappa) /
   (lambda ln 10) from the Jones matrix, from ``solve_chiral_films`` at normal incidence (interfaces included) and
   from the PEM's calibrated 1f / dc;
 * **the PEM instrument**: an ideal one shows no VCD for an achiral uniaxial film at any orientation; the first-order
@@ -61,11 +63,19 @@ def spread_against_quadrature():
                    for A in A_GRID]
         out.append(close(name, f"uniform on [1 - {w:g}, 1 + {w:g}]",
                          inst.photometric_absorbance(A_GRID, spread=w), uniform, 1e-12))
-    for s in (0.05, 0.1, 0.3):
-        gauss = [-np.log10(quad(lambda x: 10 ** (-A * x) * np.exp(-0.5 * ((x - 1) / s) ** 2) / (s * np.sqrt(2 * np.pi)),
-                                1 - 12 * s, 1 + 12 * s, epsabs=0, epsrel=1e-13)[0]) for A in A_GRID]
-        out.append(close(name, f"Gaussian, relative rms {s:g} (x < 0 included)",
-                         inst.photometric_absorbance(A_GRID, spread=s, distribution="gaussian"), gauss, 1e-12))
+    def gauss(A, s):
+        # x ~ N(1, s^2) cut at x = 0: the weight renormalized over x >= 0
+        density = lambda x: np.exp(-0.5 * ((x - 1) / s) ** 2) / (s * np.sqrt(2 * np.pi))  # noqa: E731
+        top, cut = 1 + 12 * s, max(0.0, 1 - 12 * s)
+        mass = quad(density, cut, top, epsabs=0, epsrel=1e-13, points=[1])[0]
+        return -np.log10(quad(lambda x: 10 ** (-A * x) * density(x), cut, top, epsabs=0, epsrel=1e-13,
+                              points=[1])[0] / mass)
+
+    for s, grid in ((0.05, A_GRID), (0.1, A_GRID), (0.3, A_GRID), (0.3, np.array([4.0, 6.0, 10.0])),
+                    (0.6, A_GRID)):
+        out.append(close(name, f"Gaussian cut at x = 0, relative rms {s:g}, A = {grid[0]:g} ... {grid[-1]:g}",
+                         inst.photometric_absorbance(grid, spread=s, distribution="gaussian"),
+                         [gauss(A, s) for A in grid], 1e-12))
     return out
 
 
@@ -136,6 +146,9 @@ def interferogram():
     seen = source > 1e-2                                # an FFT round trip loses ~1e-16 of the peak in each bin
     out = [close(name, "no compression returns the true absorbance (bins above 1 % of the peak)",
                  inst.interferogram_absorbance(source, A, 0.0)[seen], A[seen], 0, 1e-12)]
+    recorded = inst.interferogram_absorbance(source, A, 0.2)
+    out.append(flag(name, "b = 0.2: NaN wherever the reference spectrum is zero",
+                    np.all(np.isnan(recorded[source == 0]))))
     small = np.arange(129) * 64.0
     B = np.exp(-0.5 * ((small - 2500.0) / 900.0) ** 2) * (small > 600) * (small < 8000)
     a = 0.8 * np.exp(-0.5 * ((small - 1700.0) / 150.0) ** 2) + 0.05
@@ -228,6 +241,14 @@ def matrix_functions():
             eps = np.array([N_ISO**2 * np.eye(2)] * LAM.size, complex)
         want = np.array([expm(1j * 2 * np.pi * D / lam * (sqrtm(e) + KAPPA * _K)) for e, lam in zip(eps, LAM)])
         out.append(close(name, label, inst.oriented_film_jones(eps, D, LAM, KAPPA), want, 1e-12))
+    # metal-like: an eigenvalue with Re < 0, where sqrt(det eps) is not the product of the principal roots
+    thin = 0.02
+    for label, metal in (("metal-like, anisotropic: eps = R diag(-10 + 1i, -12 + 1i) R^T", np.diag([-10 + 1j, -12 + 1j])),
+                         ("metal-like, isotropic: eps = (-10 + 1i) I", (-10 + 1j) * np.eye(2))):
+        rot = np.array([[np.cos(0.4), -np.sin(0.4)], [np.sin(0.4), np.cos(0.4)]])
+        eps = rot @ metal @ rot.T
+        want = np.array([expm(1j * 2 * np.pi * thin / lam * sqrtm(eps)) for lam in LAM])
+        out.append(close(name, label, inst.oriented_film_jones(eps, thin, LAM), want, 1e-12, 1e-15))
     return out
 
 
@@ -342,7 +363,7 @@ def cone():
     a_plus, a_minus, _ = helicity_absorbance(J)
     want = [-np.log10(quad(lambda u: np.exp(-4 * np.pi * D * (N_ISO + h * KAPPA).imag / (lam * np.sqrt(1 - u / N_ISO.real**2))),
                            s1**2, s2**2, epsabs=0, epsrel=1e-13)[0] / (s2**2 - s1**2)) for lam in LAM for h in (1, -1)]
-    T = np.einsum("r,wrh->wh", w, 10 ** (-np.stack(helicity_absorbance(J)[:2], -1)))
+    T = np.einsum("r,wrh->wh", w, 10 ** (-np.stack((a_plus, a_minus), -1)))
     out.append(close(name, "an isotropic chiral film: each helicity's cone-averaged transmission, against quad",
                      -np.log10(T).ravel(), want, 1e-12))
     return out

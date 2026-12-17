@@ -85,3 +85,27 @@ def test_other_refusals():
     for kw in (dict(steps=4), dict(detector=(1.0, 0.0)), dict(weights=np.ones(3))):
         with pytest.raises(ValueError):
             inst.pem_signals(J, LAM, 5.88, **kw)
+    with pytest.raises(ValueError, match="na < 1"):
+        inst.oriented_film_cone(EPS, 1.0, LAM, 1.2)    # rays in air: sin(theta) < 1, even below the film's index
+
+
+def test_a_metal_like_film_stays_passive():
+    """sqrt(det eps) is not the product of the principal roots once Re(eps) < 0: the film must still attenuate."""
+    for eps in (np.diag([-10 + 1j, -12 + 1j]), (-10 + 1j) * np.eye(2)):
+        J = inst.oriented_film_jones(eps, 0.01, LAM)
+        assert np.all(np.isfinite(J)) and np.all(np.abs(np.linalg.eigvals(J)) < 1)
+
+
+def test_the_gaussian_spread_is_cut_at_zero_thickness():
+    """Uncut, <10^(-A x)> = exp(-a + a^2 w^2 / 2) turns over once A ln 10 w^2 > 1; cut at x = 0 it keeps rising."""
+    A = np.array([1.0, 3.0, 6.0, 10.0, 20.0])
+    got, slope = inst.photometric_absorbance(A, spread=0.3, distribution="gaussian", slope=True)
+    assert np.all(np.diff(got) > 0) and np.all(slope > 0)
+    assert got[3] == pytest.approx(3.3939004880, abs=1e-9)
+
+
+def test_interferogram_is_nan_where_the_reference_is_zero():
+    B = np.zeros(64)
+    B[10:30] = 1.0
+    out = inst.interferogram_absorbance(B, np.full(64, 0.5), 0.3)
+    assert np.all(np.isnan(out[B == 0])) and np.all(np.isfinite(out[B > 0]))
