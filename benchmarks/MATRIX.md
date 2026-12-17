@@ -68,7 +68,7 @@ blank = the reference cannot compute it.
 | Sommerfeld integrals (Chance–Prock–Silbey), written separately | method | | ● | | | | | | | |
 | plane-wave superposition / cone average | method | | | ● | | | ● | | | ● |
 | BHMIE (Bohren & Huffman) | code | | | | | | | ● | | |
-| treams | code | | | | ● | ○ | | ● | ● | |
+| treams | code | ● | | | ● | ○ | | ● | ● | ● |
 | pyElli (2×2 and Berreman 4×4) | code | ● | | | | | | | | |
 | PyMoosh | code | ● | ● | | | | | | | |
 | tmmax | code | ● | | | | | | | | |
@@ -134,6 +134,10 @@ blank = the reference cannot compute it.
 | the harvester's printed-model evaluator (`nk_model_table.py`, frozen in `tests/oracles/harvester_nk_model_table.py`) | lineage | `TaucLorentzUrbach` (ε₁, ε₂, Eu, Au), `ForouhiBloomer`, `DrudeCarrier` (the `drude-n` family); the TLU ε₁ also against `kramers_kronig_real` of its ε₂ | `tests/test_dispersion_families.py` | 1e-9 (identical numbers for TLU and Forouhi-Bloomer; `drude-n` 3e-9 of the cancelling terms with the harvester's truncated ħ, m_e, ε₀, 1e-11 with PyStratify's); TLU ε₁ vs numerical KK 1e-9 of the scale, observed 1.4e-14 | suite |
 | fields of a film stack: Maxwell (flux, continuity), the closed form of an incoherent slab, and the band-averaged coherent field (a Hann-weighted band over whole cycles of the slab round trip and each depth's standing wave) | analytic / method | H in `position_resolved`; \|E\|², \|H\|² of stacks with incoherent layers (`inc_field`): lossless, absorbing and strongly absorbing slabs, s and p at 0° and 45°, films in front of, behind and on both faces of a thick slab | `benchmarks/planar_field_checks.py` → `PLANAR_FIELD_CHECKS.md`; `tests/test_planar_fields.py` | 1e-12 (H, lossless) to 5e-5 (films on an absorbing slab); observed ≤ 5.7e-6 | suite |
 | the API's former ψ/Δ and H code (`serialize_ellipsometry_amplitudes`, `magnetic_field_components`; frozen in `tests/oracles/multilayer_api_ef9c946.py`) | lineage | `psi_delta` (with the API's degree and [0°, 360°) formatting, and the null rule below 64 ε) on 3000 random stacks and 17 edge cases; H at 70 618 points of 2000 stacks, a quarter magnetic | `tests/test_planar_api_oracles.py` | 1e-12; observed: formatted ψ/Δ identical, H bit-identical | suite |
+| chiral (Pasteur) layers, κ = 0: coh_tmm, the incoherent window, magnetic layers | method | r, t (p, s), R, T of p, s and both helicities | `benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_achiral_limit_equals_coh_tmm_and_the_incoherent_window` | 1e-12 | suite |
+| chiral layers: Beer–Lambert dichroism of a film at normal incidence; a chiral film on a mirror has R₊ = R₋; energy, κ → −κ mirror and reciprocity | analytic | CD = −log₁₀(T₊/T₋), R, T | `benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_normal_incidence_closed_forms`, `::test_energy_mirror_symmetry_and_reciprocity`, `::test_reflection_identity` | 1e-12 (1e-13 abs on a mirror) | suite |
+| chiral layers: Maxwell's equations integrated directly (matrix exponential), incl. negative refraction of one helicity and active κ | method | r, t (p, s), R, T | `benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_against_a_direct_integration_of_maxwells_equations` | 1e-12 | suite |
+| **treams** `SMatrices.slab`, chiral slabs | code | R, T of both helicities at 0, 30, 60° | `benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_against_treams` | 1e-10; observed ≤ 2.0e-15 | suite (`benchmarks` extra) |
 
 ### Point dipole
 
@@ -162,6 +166,8 @@ blank = the reference cannot compute it.
 | aplanatic path factor; transparent stack has zero absorbance; Köhler = coherent | analytic | apparent absorbance | `benchmarks/focused_checks.py` → `FOCUSED_CHECKS.md`; `tests/test_focused.py::test_film_path_factor_is_the_aplanatic_one`, `::test_empty_or_transparent_film_stack_has_zero_absorbance`, `::test_film_koehler_equals_coherent_and_beams_batch` | 1e-12 | suite |
 | near field against position-resolved plane waves and Parseval | method | E at points | `benchmarks/focused_checks.py` → `FOCUSED_CHECKS.md`; `tests/test_focused.py::test_film_near_field_against_position_resolved_and_parseval` | 1e-10 (3e-4 Parseval quadrature) | suite |
 | Davis, Carney & Bhargava, *Anal. Chem.* **82**, 3474 (2010) | paper | absorbance of a homogeneous film under a Cassegrain | to build: `crosscheck/davis_2010.py` (WP1.6) | plotting precision | to build |
+| chiral films, circular and Gaussian-filled pupils: κ = 0 through the chiral path; achiral film under circular beams; a 2-D pupil sum (transmission, reflection off a metal, incoherent window) | method | R, T, detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films`, `::test_gaussian_fill` | 1e-9 (κ = 0); 1e-11 + 1e-13 abs (pupil sum) | suite |
+| chiral film as NA → 0: the Beer–Lambert dichroism 8πd Im κ/(λ ln 10) | analytic | CD of the detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films` | 1e-4 at NA 0.02 | suite |
 
 ## Cylinders
 
@@ -174,6 +180,10 @@ blank = the reference cannot compute it.
 | **treams**, oblique incidence | code | cross widths, coefficients | `benchmarks/unified_checks.py` → `UNIFIED_CHECKS.md`; `tests/test_unified.py::test_oblique_cylinder_against_treams` | 1e-12 | suite |
 | **OpenSANS** (*Comput. Phys. Commun.* 2023) | code | local limit of oblique multilayer cylinders; nonlocal (with the `non-local` merge) | to build: `benchmarks/cylinder_codes.py`; obtain the CPC program | 1e-8 | to build |
 | canonical cylinder papers (Bohren & Huffman's infinite cylinder; coated fibres) | paper | Q_ext, Q_sca | Bohren & Huffman Fig. 8.7 `crosscheck/classics/bohren_huffman_1983.py` (7/7); Ruan & Fan 2010 superscattering rod `crosscheck/classics/ruan_fan_2010.py` (5/5); Ruppin 2001 Na wire `crosscheck/classics/ruppin_2001.py` (5/5) | plotting precision; printed digits | crosscheck |
+| chiral (Pasteur) layers, κ = 0: `solve_cylinder` | method | T-matrix, normal and oblique incidence | `benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_kappa_zero_is_the_achiral_solver` | 1e-12 | suite |
+| **treams**, chiral cylinders (homogeneous, shells, μ ≠ 1) | code | helicity T-matrix, cross widths | `benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_against_treams` | 1e-11; observed ≤ 5.2e-15 | suite (`benchmarks` extra) |
+| chiral layers: the boundary system solved densely; interior amplitudes against the boundary conditions | method | helicity T-matrix, layer amplitudes | `benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_against_dense_boundary_system`, `::test_interior_amplitudes_satisfy_the_boundary_conditions` | 1e-11 | suite |
+| chiral layers: lossless absorb nothing; κ → −κ, mirror, reciprocity and rotation; weak-chirality limit | analytic | cross widths per helicity, T-matrix | `benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_lossless_layers_absorb_nothing`, `::test_symmetries`, `::test_weak_chirality` | 1e-11 | suite |
 
 ### Point dipole
 
@@ -197,6 +207,7 @@ blank = the reference cannot compute it.
 | near field against plane-wave fields | method | E at points | `benchmarks/focused_checks.py` → `FOCUSED_CHECKS.md`; `tests/test_focused.py::test_cylinder_near_field_against_plane_wave_fields` | 1e-7 | suite |
 | scalar model: coefficients, energy, brute-force sum | method | detected power | `benchmarks/focused_checks.py` → `FOCUSED_CHECKS.md`; `tests/test_focused.py::test_scalar_cylinder_coefficient_energy_and_brute_force` | — | suite |
 | Davis, Carney & Bhargava, *Anal. Chem.* **83**, 525 (2011): FT-IR of intact fibres | paper | apparent absorbance of a fibre under a Cassegrain | `crosscheck/classics/davis_2011.py` (Fig. 5a, 6/6) | plotting precision | crosscheck |
+| chiral cylinders, circular pupils: κ = 0 through the chiral path; rows against plane-wave sums; mirror symmetry of rows; NA → 0; lossless absorb nothing (coherent and Köhler) | method / analytic | extinction, scattering, detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_cylinders`, `::test_cylinder_refusals_and_polarizations` | 1e-8 (rows against plane-wave sums); 1e-9 (κ = 0); 1e-3 (NA → 0) | suite |
 
 ## Spheres
 
@@ -257,6 +268,8 @@ blank = the reference cannot compute it.
 | Köhler against a plane-wave cone average | method | detected power | `benchmarks/focused_checks.py` → `FOCUSED_CHECKS.md`; `tests/test_focused.py::test_sphere_koehler_against_plane_wave_cone_average` | 1e-9 | suite |
 | near field against plane-wave near fields | method | E at points | `benchmarks/focused_checks.py` → `FOCUSED_CHECKS.md`; `tests/test_focused.py::test_sphere_near_field_against_plane_wave_near_fields` | 1e-8 | suite |
 | an FT-IR microspectroscopy paper on spheres (to identify; Mie scattering of a PMMA bead is the usual case) | paper | apparent absorbance of a sphere | to build: `crosscheck/` (WP1.6) | plotting precision | to build |
+| chiral spheres, circular and Gaussian-filled pupils: κ = 0 through the chiral path; S1–S4 superposition; NA → 0 against the plane-wave dichroism; κ → −κ and rotation; Köhler closed form from `helicity_cross_sections` | method / analytic | extinction, scattering, detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_spheres`, `::test_gaussian_fill` | 2e-8 (superposition); 2e-4 (NA → 0) | suite |
+| **treams**, a chiral coated sphere under a focused beam (the pupil as 384 plane waves) | code | extinction, scattering, absorption per helicity | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_sphere_against_treams` | 1e-8; observed ≤ 6.1e-7 of the tolerance | suite (`benchmarks` extra) |
 
 ## What the matrix shows
 

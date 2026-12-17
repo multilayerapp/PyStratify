@@ -11036,6 +11036,54 @@
    "status": "suite"
   },
   {
+   "id": "films-plane-wave-40",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "chiral (Pasteur) layers, κ = 0: coh_tmm, the incoherent window, magnetic layers",
+   "reference_kind": "method",
+   "quantity": "r, t (p, s), R, T of p, s and both helicities",
+   "script": "`benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_achiral_limit_equals_coh_tmm_and_the_incoherent_window`",
+   "tolerance": "1e-12",
+   "status": "suite"
+  },
+  {
+   "id": "films-plane-wave-41",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "chiral layers: Beer–Lambert dichroism of a film at normal incidence; a chiral film on a mirror has R₊ = R₋; energy, κ → −κ mirror and reciprocity",
+   "reference_kind": "analytic",
+   "quantity": "CD = −log₁₀(T₊/T₋), R, T",
+   "script": "`benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_normal_incidence_closed_forms`, `::test_energy_mirror_symmetry_and_reciprocity`, `::test_reflection_identity`",
+   "tolerance": "1e-12 (1e-13 abs on a mirror)",
+   "status": "suite"
+  },
+  {
+   "id": "films-plane-wave-42",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "chiral layers: Maxwell's equations integrated directly (matrix exponential), incl. negative refraction of one helicity and active κ",
+   "reference_kind": "method",
+   "quantity": "r, t (p, s), R, T",
+   "script": "`benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_against_a_direct_integration_of_maxwells_equations`",
+   "tolerance": "1e-12",
+   "status": "suite"
+  },
+  {
+   "id": "films-plane-wave-43",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "plane_wave",
+   "reference": "**treams** `SMatrices.slab`, chiral slabs",
+   "reference_kind": "code",
+   "quantity": "R, T of both helicities at 0, 30, 60°",
+   "script": "`benchmarks/chiral_planar_checks.py` → `CHIRAL_PLANAR_CHECKS.md`; `tests/test_chiral_planar.py::test_against_treams`",
+   "tolerance": "1e-10; observed ≤ 2.0e-15",
+   "status": "suite (`benchmarks` extra)"
+  },
+  {
    "id": "films-dipole-1",
    "kind": "benchmark",
    "geometry": "films",
@@ -11302,6 +11350,30 @@
    "status": "to build"
   },
   {
+   "id": "films-focused-5",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "focused",
+   "reference": "chiral films, circular and Gaussian-filled pupils: κ = 0 through the chiral path; achiral film under circular beams; a 2-D pupil sum (transmission, reflection off a metal, incoherent window)",
+   "reference_kind": "method",
+   "quantity": "R, T, detected power",
+   "script": "`benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films`, `::test_gaussian_fill`",
+   "tolerance": "1e-9 (κ = 0); 1e-11 + 1e-13 abs (pupil sum)",
+   "status": "suite"
+  },
+  {
+   "id": "films-focused-6",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "focused",
+   "reference": "chiral film as NA → 0: the Beer–Lambert dichroism 8πd Im κ/(λ ln 10)",
+   "reference_kind": "analytic",
+   "quantity": "CD of the detected power",
+   "script": "`benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films`",
+   "tolerance": "1e-4 at NA 0.02",
+   "status": "suite"
+  },
+  {
    "id": "cylinders-plane-wave-1",
    "kind": "benchmark",
    "geometry": "cylinders",
@@ -11372,6 +11444,54 @@
    "script": "Bohren & Huffman Fig. 8.7 `crosscheck/classics/bohren_huffman_1983.py` (7/7); Ruan & Fan 2010 superscattering rod `crosscheck/classics/ruan_fan_2010.py` (5/5); Ruppin 2001 Na wire `crosscheck/classics/ruppin_2001.py` (5/5)",
    "tolerance": "plotting precision; printed digits",
    "status": "crosscheck"
+  },
+  {
+   "id": "cylinders-plane-wave-6",
+   "kind": "benchmark",
+   "geometry": "cylinders",
+   "source": "plane_wave",
+   "reference": "chiral (Pasteur) layers, κ = 0: `solve_cylinder`",
+   "reference_kind": "method",
+   "quantity": "T-matrix, normal and oblique incidence",
+   "script": "`benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_kappa_zero_is_the_achiral_solver`",
+   "tolerance": "1e-12",
+   "status": "suite"
+  },
+  {
+   "id": "cylinders-plane-wave-7",
+   "kind": "benchmark",
+   "geometry": "cylinders",
+   "source": "plane_wave",
+   "reference": "**treams**, chiral cylinders (homogeneous, shells, μ ≠ 1)",
+   "reference_kind": "code",
+   "quantity": "helicity T-matrix, cross widths",
+   "script": "`benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_against_treams`",
+   "tolerance": "1e-11; observed ≤ 5.2e-15",
+   "status": "suite (`benchmarks` extra)"
+  },
+  {
+   "id": "cylinders-plane-wave-8",
+   "kind": "benchmark",
+   "geometry": "cylinders",
+   "source": "plane_wave",
+   "reference": "chiral layers: the boundary system solved densely; interior amplitudes against the boundary conditions",
+   "reference_kind": "method",
+   "quantity": "helicity T-matrix, layer amplitudes",
+   "script": "`benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_against_dense_boundary_system`, `::test_interior_amplitudes_satisfy_the_boundary_conditions`",
+   "tolerance": "1e-11",
+   "status": "suite"
+  },
+  {
+   "id": "cylinders-plane-wave-9",
+   "kind": "benchmark",
+   "geometry": "cylinders",
+   "source": "plane_wave",
+   "reference": "chiral layers: lossless absorb nothing; κ → −κ, mirror, reciprocity and rotation; weak-chirality limit",
+   "reference_kind": "analytic",
+   "quantity": "cross widths per helicity, T-matrix",
+   "script": "`benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_lossless_layers_absorb_nothing`, `::test_symmetries`, `::test_weak_chirality`",
+   "tolerance": "1e-11",
+   "status": "suite"
   },
   {
    "id": "cylinders-dipole-1",
@@ -11557,6 +11677,18 @@
    "script": "`crosscheck/classics/davis_2011.py` (Fig. 5a, 6/6)",
    "tolerance": "plotting precision",
    "status": "crosscheck"
+  },
+  {
+   "id": "cylinders-focused-6",
+   "kind": "benchmark",
+   "geometry": "cylinders",
+   "source": "focused",
+   "reference": "chiral cylinders, circular pupils: κ = 0 through the chiral path; rows against plane-wave sums; mirror symmetry of rows; NA → 0; lossless absorb nothing (coherent and Köhler)",
+   "reference_kind": "method / analytic",
+   "quantity": "extinction, scattering, detected power",
+   "script": "`benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_cylinders`, `::test_cylinder_refusals_and_polarizations`",
+   "tolerance": "1e-8 (rows against plane-wave sums); 1e-9 (κ = 0); 1e-3 (NA → 0)",
+   "status": "suite"
   },
   {
    "id": "spheres-plane-wave-1",
@@ -12194,6 +12326,30 @@
    "script": "to build: `crosscheck/` (WP1.6)",
    "tolerance": "plotting precision",
    "status": "to build"
+  },
+  {
+   "id": "spheres-focused-6",
+   "kind": "benchmark",
+   "geometry": "spheres",
+   "source": "focused",
+   "reference": "chiral spheres, circular and Gaussian-filled pupils: κ = 0 through the chiral path; S1–S4 superposition; NA → 0 against the plane-wave dichroism; κ → −κ and rotation; Köhler closed form from `helicity_cross_sections`",
+   "reference_kind": "method / analytic",
+   "quantity": "extinction, scattering, detected power",
+   "script": "`benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_spheres`, `::test_gaussian_fill`",
+   "tolerance": "2e-8 (superposition); 2e-4 (NA → 0)",
+   "status": "suite"
+  },
+  {
+   "id": "spheres-focused-7",
+   "kind": "benchmark",
+   "geometry": "spheres",
+   "source": "focused",
+   "reference": "**treams**, a chiral coated sphere under a focused beam (the pupil as 384 plane waves)",
+   "reference_kind": "code",
+   "quantity": "extinction, scattering, absorption per helicity",
+   "script": "`benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_sphere_against_treams`",
+   "tolerance": "1e-8; observed ≤ 6.1e-7 of the tolerance",
+   "status": "suite (`benchmarks` extra)"
   }
  ],
  "examples": {
@@ -27179,7 +27335,7 @@
     [
      "treams",
      "code",
-     "",
+     "●",
      "",
      "",
      "●",
@@ -27187,7 +27343,7 @@
      "",
      "●",
      "●",
-     ""
+     "●"
     ],
     [
      "pyElli (2×2 and Berreman 4×4)",
