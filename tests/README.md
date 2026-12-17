@@ -153,6 +153,10 @@ there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.m
   unless the `benchmarks` extra is installed); a dense boundary-condition system with plain Bessel functions;
   the jump of tangential E and H at every interface; energy conservation; reciprocity, the β → −β and
   κ → −κ relations; the weak-chirality limit; a 50 µm fibre and an opaque shell.
+* `test_collimated_beam.py`: `collimated_beam` through `benchmarks/collimated_checks.py`: the beam is the Gaussian-filled
+  pupil of NA 6θ₀ and fill 1/6; films against an independent quadrature of plane-wave powers over
+  exp(−2u/θ₀²) (transmission, off a metal, a chiral film); a sphere and a cylinder at the waist against
+  the plane wave times the peak irradiance; the refusals.
 * `test_problem_kappa.py`: `Problem.kappa` and circular plane waves through `solve_problem`: every route against a
   direct call of the solver it dispatches to (films, with and without an incoherent window; spheres; cylinders,
   widths and pattern; focused beams), an all-zero κ bit for bit against the achiral problem, the exact

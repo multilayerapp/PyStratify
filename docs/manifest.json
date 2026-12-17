@@ -11374,6 +11374,18 @@
    "status": "suite"
   },
   {
+   "id": "films-focused-7",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "focused",
+   "reference": "collimated Gaussian beam (`collimated_beam`, θ₀ = 1.3 mrad–0.1 rad) against a quadrature of plane-wave powers over exp(−2u/θ₀²): transmission, off a metal, a chiral film left and right",
+   "reference_kind": "method",
+   "quantity": "detected power",
+   "script": "`benchmarks/collimated_checks.py` → `COLLIMATED_CHECKS.md`; `tests/test_collimated_beam.py::test_rows`",
+   "tolerance": "1e-10",
+   "status": "suite"
+  },
+  {
    "id": "cylinders-plane-wave-1",
    "kind": "benchmark",
    "geometry": "cylinders",
@@ -11688,6 +11700,18 @@
    "quantity": "extinction, scattering, detected power",
    "script": "`benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_cylinders`, `::test_cylinder_refusals_and_polarizations`",
    "tolerance": "1e-8 (rows against plane-wave sums); 1e-9 (κ = 0); 1e-3 (NA → 0)",
+   "status": "suite"
+  },
+  {
+   "id": "cylinders-focused-7",
+   "kind": "benchmark",
+   "geometry": "cylinders",
+   "source": "focused",
+   "reference": "collimated Gaussian beam across a cylinder: the plane-wave width times the peak line irradiance √(2/π)/w₀",
+   "reference_kind": "analytic",
+   "quantity": "extinction",
+   "script": "`benchmarks/collimated_checks.py` → `COLLIMATED_CHECKS.md`; `tests/test_collimated_beam.py::test_rows`",
+   "tolerance": "3e-6",
    "status": "suite"
   },
   {
@@ -12350,6 +12374,18 @@
    "script": "`benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_sphere_against_treams`",
    "tolerance": "1e-8; observed ≤ 6.1e-7 of the tolerance",
    "status": "suite (`benchmarks` extra)"
+  },
+  {
+   "id": "spheres-focused-8",
+   "kind": "benchmark",
+   "geometry": "spheres",
+   "source": "focused",
+   "reference": "collimated Gaussian beam on a sphere at the waist: the plane-wave cross section times the peak irradiance 2/(πw₀²), departing as θ₀²",
+   "reference_kind": "analytic",
+   "quantity": "extinction",
+   "script": "`benchmarks/collimated_checks.py` → `COLLIMATED_CHECKS.md`; `tests/test_collimated_beam.py::test_rows`",
+   "tolerance": "0.2 θ₀²",
+   "status": "suite"
   }
  ],
  "examples": {

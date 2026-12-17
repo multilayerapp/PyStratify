@@ -49,7 +49,7 @@ from .rates import EmissionRates, emission_rates
 from .sheets import Feibelman, Sheet, graphene_conductivity
 from .riccati import log_riccati
 from .solver import TE, TM, Solution, solve
-from .problem import Problem, PlaneWave, PointDipole, FocusedBeam
+from .problem import Problem, PlaneWave, PointDipole, FocusedBeam, collimated_beam
 from .observables import solve_problem, solve_focused
 from .focused import (
     FocusedField,
@@ -67,7 +67,8 @@ from .cylindrical import solve_cylinder, CylinderSolution, cross_widths, cylinde
 __version__ = "0.12.3.dev0"
 
 __all__ = [
-    "Problem", "PlaneWave", "PointDipole", "FocusedBeam", "solve_problem", "solve_focused",
+    "Problem", "PlaneWave", "PointDipole", "FocusedBeam", "collimated_beam", "solve_problem",
+    "solve_focused",
     "focused_films", "focused_spheres", "focused_cylinders", "FocusedResult",
     "focused_field_films", "focused_field_spheres", "focused_field_cylinders", "FocusedField", "focal_field",
     "solve_cylinder", "CylinderSolution", "cross_widths", "cylinder_pattern",

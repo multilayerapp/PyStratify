@@ -117,6 +117,27 @@ class FocusedBeam:
         return low, high
 
 
+def collimated_beam(divergence, polarization="unpolarized", *, index=1.0, cut=6.0, **options):
+    """A collimated Gaussian (laser) beam, as the :class:`FocusedBeam` that has its angular spectrum.
+
+    ``divergence`` is the far-field 1/e^2 half-angle theta0 of the intensity in the medium of ``index``
+    (radians, on sin(theta)): theta0 = M^2 lambda / (pi index w0) for a waist w0 (Siegman's embedded Gaussian;
+    M^2 = 1 for a fundamental mode). Its angular power spectrum, exp(-2 sin^2(theta) / theta0^2), is that of a
+    Gaussian-filled pupil of filling factor 1/cut on an objective of NA index * cut * theta0, which drops
+    exp(-2 cut^2) of the power (5e-32 at the default 6). A film sees its cone average; a sphere or a cylinder at
+    the waist, a near-plane wave of peak irradiance 2 P / (pi w0^2) (benchmarks/collimated_checks.py).
+    ``options`` go to :class:`FocusedBeam` (``mode``, ``collection_na``, ``offset``, ...). The beam is round: an
+    astigmatic one (a ridge laser's fast and slow axes) is not built.
+    """
+    if isinstance(divergence, bool) or not np.isfinite(divergence) or divergence <= 0:
+        raise ValueError("the divergence must be positive and finite")
+    if isinstance(cut, bool) or not np.isfinite(cut) or cut < 3:
+        raise ValueError("cut the Gaussian at 3 or more of its 1/e^2 half-angles")
+    if cut * divergence >= 1:
+        raise ValueError("a collimated beam needs cut * divergence < 1: a wider cone is a FocusedBeam")
+    return FocusedBeam(index * cut * divergence, polarization=polarization, fill=1.0 / cut, **options)
+
+
 @dataclass(frozen=True)
 class Problem:
     """One wavelength of one geometry under one source, solved by :func:`~pystratify.solve_problem`.

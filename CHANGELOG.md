@@ -32,6 +32,10 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   helicity must see a passive index, point sources and the near field of a focused beam on a chiral sample are
   refused, and an all-zero `kappa` is the achiral problem, whose results are unchanged to the last bit
   (`tests/test_problem_kappa.py`).
+- **`collimated_beam(divergence)`** (provisional): a collimated Gaussian (laser) beam of far-field 1/e² half-angle
+  θ₀, as the coherent `FocusedBeam` whose angular spectrum is exp(−2 sin²θ/θ₀²): NA 6θ₀ with the Gaussian fill
+  1/6. Films see its cone average (against an independent quadrature to 1e-15); a sphere or a cylinder at the
+  waist, the plane wave times the beam's peak irradiance (`benchmarks/collimated_checks.py`). Round beams only.
 
 ## 0.12.2 — the two-point dyadic for an array of points
 

@@ -168,6 +168,7 @@ blank = the reference cannot compute it.
 | Davis, Carney & Bhargava, *Anal. Chem.* **82**, 3474 (2010) | paper | absorbance of a homogeneous film under a Cassegrain | to build: `crosscheck/davis_2010.py` (WP1.6) | plotting precision | to build |
 | chiral films, circular and Gaussian-filled pupils: κ = 0 through the chiral path; achiral film under circular beams; a 2-D pupil sum (transmission, reflection off a metal, incoherent window) | method | R, T, detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films`, `::test_gaussian_fill` | 1e-9 (κ = 0); 1e-11 + 1e-13 abs (pupil sum) | suite |
 | chiral film as NA → 0: the Beer–Lambert dichroism 8πd Im κ/(λ ln 10) | analytic | CD of the detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films` | 1e-4 at NA 0.02 | suite |
+| collimated Gaussian beam (`collimated_beam`, θ₀ = 1.3 mrad–0.1 rad) against a quadrature of plane-wave powers over exp(−2u/θ₀²): transmission, off a metal, a chiral film left and right | method | detected power | `benchmarks/collimated_checks.py` → `COLLIMATED_CHECKS.md`; `tests/test_collimated_beam.py::test_rows` | 1e-10 | suite |
 
 ## Cylinders
 
@@ -208,6 +209,7 @@ blank = the reference cannot compute it.
 | scalar model: coefficients, energy, brute-force sum | method | detected power | `benchmarks/focused_checks.py` → `FOCUSED_CHECKS.md`; `tests/test_focused.py::test_scalar_cylinder_coefficient_energy_and_brute_force` | — | suite |
 | Davis, Carney & Bhargava, *Anal. Chem.* **83**, 525 (2011): FT-IR of intact fibres | paper | apparent absorbance of a fibre under a Cassegrain | `crosscheck/classics/davis_2011.py` (Fig. 5a, 6/6) | plotting precision | crosscheck |
 | chiral cylinders, circular pupils: κ = 0 through the chiral path; rows against plane-wave sums; mirror symmetry of rows; NA → 0; lossless absorb nothing (coherent and Köhler) | method / analytic | extinction, scattering, detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_cylinders`, `::test_cylinder_refusals_and_polarizations` | 1e-8 (rows against plane-wave sums); 1e-9 (κ = 0); 1e-3 (NA → 0) | suite |
+| collimated Gaussian beam across a cylinder: the plane-wave width times the peak line irradiance √(2/π)/w₀ | analytic | extinction | `benchmarks/collimated_checks.py` → `COLLIMATED_CHECKS.md`; `tests/test_collimated_beam.py::test_rows` | 3e-6 | suite |
 
 ## Spheres
 
@@ -270,6 +272,7 @@ blank = the reference cannot compute it.
 | an FT-IR microspectroscopy paper on spheres (to identify; Mie scattering of a PMMA bead is the usual case) | paper | apparent absorbance of a sphere | to build: `crosscheck/` (WP1.6) | plotting precision | to build |
 | chiral spheres, circular and Gaussian-filled pupils: κ = 0 through the chiral path; S1–S4 superposition; NA → 0 against the plane-wave dichroism; κ → −κ and rotation; Köhler closed form from `helicity_cross_sections` | method / analytic | extinction, scattering, detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_spheres`, `::test_gaussian_fill` | 2e-8 (superposition); 2e-4 (NA → 0) | suite |
 | **treams**, a chiral coated sphere under a focused beam (the pupil as 384 plane waves) | code | extinction, scattering, absorption per helicity | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_sphere_against_treams` | 1e-8; observed ≤ 6.1e-7 of the tolerance | suite (`benchmarks` extra) |
+| collimated Gaussian beam on a sphere at the waist: the plane-wave cross section times the peak irradiance 2/(πw₀²), departing as θ₀² | analytic | extinction | `benchmarks/collimated_checks.py` → `COLLIMATED_CHECKS.md`; `tests/test_collimated_beam.py::test_rows` | 0.2 θ₀² | suite |
 
 ## What the matrix shows
 

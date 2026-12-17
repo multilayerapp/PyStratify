@@ -221,7 +221,9 @@ field_stop, model, polarization, offset)`: the condenser defaults to the objecti
 field stop of diameter `field_stop` (a cylinder through it is lit over that chord);
 `model="scalar"` is the corrected scalar theory of the coherent sphere and cylinder spot;
 `polarization` is the pupil's (`"x"`, `"y"` or `"unpolarized"`; a cylinder's axis is y);
-`offset` moves the focus (coherent only). `solve_problem(Problem(..., source=beam))` takes
+`offset` moves the focus (coherent only). `collimated_beam(theta0)` is a collimated Gaussian (laser) beam of
+far-field 1/e² half-angle θ₀ (θ₀ = M²λ/(πw₀)) as the beam with its angular spectrum, exp(−2 sin²θ/θ₀²): NA 6θ₀,
+`fill` 1/6. `solve_problem(Problem(..., source=beam))` takes
 one wavelength, with `reference=Problem(...)` for films and `points=` for `"field"`; the
 `focused_*` functions batch wavelengths and take a list of beams (an NA sweep or a focus
 scan), sharing every Mie, oblique-cylinder and planar solve between them.

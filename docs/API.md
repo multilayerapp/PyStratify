@@ -154,6 +154,7 @@ yet; when they do, the shared form may live under `Problem`.
 | `solve_chiral_cylinder` | function | concentric cylinders with chiral layers, normal and oblique incidence; its `t` is `solve_cylinder`'s host basis; `benchmarks/chiral_cylinder_checks.py`; `solve_problem` dispatches a chiral cylinder to it |
 | `ChiralCylinderSolution` | class | returned by `solve_chiral_cylinder` |
 | `helicity_cross_widths` | function | reads a `ChiralCylinderSolution`: widths per incident helicity and their circular dichroism, the cylinder analogue of `helicity_cross_sections` |
+| `collimated_beam` | function | a collimated Gaussian (laser) beam of far-field half-angle θ₀ as the `FocusedBeam` with its angular spectrum (NA 6θ₀, Gaussian fill 1/6); round only; `benchmarks/collimated_checks.py` |
 
 ## Legacy
 
