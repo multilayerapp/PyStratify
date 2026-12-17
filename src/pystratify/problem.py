@@ -54,7 +54,12 @@ class FocusedBeam:
     exp(-sin^2(theta) / (f0^2 sin^2(theta_max))), renormalised to unit power through the
     annulus; None is the uniformly filled pupil. ``offset`` is the focus (x, y, z) relative
     to the sphere centre, the cylinder axis or, for films, the first interface (z is depth
-    into the stack); coherent only. See :mod:`pystratify.focused`.
+    into the stack); coherent only. ``aperture`` (films, coherent) is the radius of the
+    detector's aperture (a pinhole, a field stop) in the image plane, referred to the sample,
+    or with ``aperture_shape="square"`` the half-side of a pixel; the powers of the sample and
+    the reference are then those through it, with the focus at depth ``offset[2]`` and the
+    condenser focused at ``collection_focus`` (default the same depth). See
+    :mod:`pystratify.focused` and :mod:`pystratify.aperture`.
     """
 
     na: float
@@ -68,6 +73,9 @@ class FocusedBeam:
     polarization: Literal["unpolarized", "x", "y", "left", "right"] = "unpolarized"
     offset: tuple = (0.0, 0.0, 0.0)
     fill: float | None = None
+    aperture: float | None = None
+    aperture_shape: Literal["disc", "square"] = "disc"
+    collection_focus: float | None = None
     kind: str = field(default="focused", init=False)
 
     def __post_init__(self):
@@ -106,6 +114,21 @@ class FocusedBeam:
                 raise ValueError("Koehler illumination is vector and shift-invariant (no scalar model, no offset)")
         elif self.field_stop is not None:
             raise ValueError("a field stop applies to Koehler illumination only")
+        if self.aperture_shape not in ("disc", "square"):
+            raise ValueError("the aperture is a disc or a square")
+        if self.aperture is not None:
+            if isinstance(self.aperture, bool) or not np.isfinite(self.aperture) or self.aperture <= 0:
+                raise ValueError("the detector aperture needs a positive, finite size")
+            if self.illumination != "coherent" or self.model != "vector":
+                raise ValueError("a detector aperture takes coherent, vector illumination (Koehler fills the field "
+                                 "uniformly, so its cone average holds for any aperture)")
+            object.__setattr__(self, "aperture", float(self.aperture))
+        if self.collection_focus is not None:
+            if self.aperture is None or self.mode != "transmission":
+                raise ValueError("a collection focus applies to a detector aperture in transmission")
+            if isinstance(self.collection_focus, bool) or not np.isfinite(self.collection_focus):
+                raise ValueError("the collection focus is a finite depth")
+            object.__setattr__(self, "collection_focus", float(self.collection_focus))
 
     @property
     def collection(self):
@@ -222,3 +245,5 @@ def check_focused(geometry, n, beam):
         raise ValueError("NA must be smaller than the index of the medium it is measured in")
     if geometry != "films" and beam.mode != "transmission":
         raise ValueError("cylinders and spheres are measured in transmission")
+    if geometry != "films" and beam.aperture is not None:
+        raise ValueError("a detector aperture applies to films")

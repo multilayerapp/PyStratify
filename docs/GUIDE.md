@@ -232,7 +232,16 @@ scan), sharing every Mie, oblique-cylinder and planar solve between them.
   each layer's absorptance, by adaptive quadrature split at the condenser's edges and every
   lossless layer's critical angle, with the plane-wave solver the coherence column calls for
   (`planar.layered_response`). A 400-µm coherent window is resolved fringe by fringe.
-  Coherent and Köhler illumination coincide.
+  Coherent and Köhler illumination coincide. With a detector `aperture` (a pinhole or field
+  stop of that radius in the image plane referred to the sample, or a pixel of that half-side
+  with `aperture_shape="square"`), the coherent beam's collected plane waves interfere in the
+  image plane: `detected` and `reference` are the powers through it, which depend on the focus
+  depth `offset[2]` and on `collection_focus` (where the condenser is focused; default the
+  same depth), while R, T and the absorptances stay the cone averages. A thick incoherent
+  window before the exit medium is then crossed once, carrying its spherical aberration
+  (`plate_aberration`; `best_collection_focus` finds the condenser focus that peaks the
+  signal, as an operator does). `aperture_flux` gives the image-plane flux per azimuthal
+  order against the radius.
 * **Spheres**: the beam's vector multipole coefficients (m = ±1, a 1-D pupil integral, when the
   focus lies on the axis through the centre; every m, by FFT in the azimuth, otherwise), the
   T-matrix, P_ext = −4 Re Σ T|c|², P_sca = 4 Σ |Tc|² and the collected power over the condenser

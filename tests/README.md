@@ -153,6 +153,11 @@ there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.m
   unless the `benchmarks` extra is installed); a dense boundary-condition system with plain Bessel functions;
   the jump of tangential E and H at every interface; energy conservation; reciprocity, the β → −β and
   κ → −κ relations; the weak-chirality limit; a 50 µm fibre and an opaque shell.
+* `test_aperture.py`: a film's detector aperture (`aperture.py`) through `benchmarks/aperture_checks.py`: a brute-force
+  image plane (pupil ray sum and 2-D quadrature of the disc or square), the large-aperture limit and a window
+  crossed once against the cone average and a single-pass integral, a mirror that re-images the beam,
+  `aperture_flux` and `plate_aberration`; `focused_films` and `solve_problem` with an aperture,
+  `best_collection_focus`, and the refusals.
 * `test_collimated_beam.py`: `collimated_beam` through `benchmarks/collimated_checks.py`: the beam is the Gaussian-filled
   pupil of NA 6θ₀ and fill 1/6; films against an independent quadrature of plane-wave powers over
   exp(−2u/θ₀²) (transmission, off a metal, a chiral film); a sphere and a cylinder at the waist against

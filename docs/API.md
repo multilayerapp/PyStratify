@@ -75,7 +75,7 @@ functions that consume them are part of its contract.
 The names and the arguments above are frozen. Three additions to them are provisional: the `kappa` argument
 of `focused_films`, `focused_spheres` and `focused_cylinders` (chiral layers, ruling 2), and `FocusedBeam`'s
 `polarization="left"` / `"right"` (helicity +1 / −1) and `fill` (the Gaussian filling factor of the pupil);
-`benchmarks/focused_chiral_checks.py`. The near-field functions refuse circular and filled pupils. `Problem`
+`benchmarks/focused_chiral_checks.py`. The near-field functions refuse circular and filled pupils. `FocusedBeam`'s `aperture`, `aperture_shape` and `collection_focus` (a film's detector aperture, `benchmarks/aperture_checks.py`) are provisional as well. `Problem`
 carries κ as well (its `kappa` field, `PlaneWave(polarization="left" | "right")` and the `helicity` and
 `circular_dichroism` entries of `solve_problem`'s result, `tests/test_problem_kappa.py`), provisional alike:
 the condition these additions waited for is met, and freezing them is left to the 1.0 contract.
@@ -154,6 +154,9 @@ yet; when they do, the shared form may live under `Problem`.
 | `solve_chiral_cylinder` | function | concentric cylinders with chiral layers, normal and oblique incidence; its `t` is `solve_cylinder`'s host basis; `benchmarks/chiral_cylinder_checks.py`; `solve_problem` dispatches a chiral cylinder to it |
 | `ChiralCylinderSolution` | class | returned by `solve_chiral_cylinder` |
 | `helicity_cross_widths` | function | reads a `ChiralCylinderSolution`: widths per incident helicity and their circular dichroism, the cylinder analogue of `helicity_cross_sections` |
+| `aperture_flux` | function | the image-plane flux density per azimuthal order of a film under a coherent beam, against the radius; `benchmarks/aperture_checks.py` |
+| `best_collection_focus` | function | the condenser focus that peaks the power through a film's detector aperture (a window's refocus) |
+| `plate_aberration` | function | the primary spherical aberration of a plane-parallel plate (closed form) |
 | `collimated_beam` | function | a collimated Gaussian (laser) beam of far-field half-angle θ₀ as the `FocusedBeam` with its angular spectrum (NA 6θ₀, Gaussian fill 1/6); round only; `benchmarks/collimated_checks.py` |
 
 ## Legacy

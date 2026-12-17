@@ -25,7 +25,9 @@ three geometries, with a [theory guide](https://multilayer.app/learn/index.html)
   [STRATIFY](https://gitlab.com/iliarasskazov/stratify) (Rasskazov, Carney & Moroz,
   [OSA Continuum 3, 2290 (2020)](https://doi.org/10.1364/OSAC.399979)).
 - **Sources beyond the plane wave.** Electric and magnetic dipoles inside or outside the structure, with decay
-  rates split into radiated, guided and absorbed power; focused beams as in FT-IR microspectroscopy.
+  rates split into radiated, guided and absorbed power; focused beams as in FT-IR microspectroscopy,
+  collimated laser beams and a film's confocal aperture; chiral (Pasteur) layers in all three geometries,
+  under plane waves and focused beams of either circular polarization.
 - **Spheres go further.** Absorbing, magnetic, gain and chiral (Pasteur) shells; 2D materials and Feibelman
   d-parameters on the interfaces; electric, magnetic, chiral and quadrupole emitters; angle-resolved far fields,
   near fields, stored energy, Casimir–Polder potentials and two-point Green's dyadics.

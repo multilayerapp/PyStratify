@@ -80,6 +80,20 @@ from a metal needs l ≈ 500–1000. PyStratify keeps the physics and changes th
   proper (t(−β)_m = t(β)_{−m}); with the focus on the plane x = 0 and under Koehler illumination that
   is still a doubling, off it a second row. The Gaussian fill weights the pupil amplitude by
   exp(−sin²θ / (f0 sin θ_max)²), normalized to unit power through the annulus.
+* **A film detected through a finite aperture** (`aperture.py`). The collected plane waves are summed
+  in the image plane, the conjugate of the plane `collection_focus` (default the focus), through the
+  stack's (p, s) Jones matrix (`solve_chiral_films`), and the z flux is integrated over the aperture.
+  A pupil Jones vector splits into its two helicities, each ray carries e^{iσφ}, and the lab-frame
+  components leave only the azimuthal orders m = 0, ±2, so the azimuth is the Bessel closure
+  ∫ e^{imφ} e^{iχ cos(φ − φ_ρ)} dφ = 2π iᵐ J_m(χ) e^{imφ_ρ}. A disc keeps the products m = m'. A square
+  keeps m − m' = 0 and ±4, whose integrals over the arcs of the circle of radius ρ inside it are
+  2π − 8α and −2 sin 4α, α = arccos(a/ρ) beyond ρ = a; the substitution ρ = a / cos α removes the square
+  root at the corner's onset. The u and ρ integrals are Gauss–Legendre, split at the pupil's and
+  condenser's edges and the lossless critical angles, with both node counts doubled until the power
+  changes by less than the tolerance. A thick incoherent window before the exit medium is crossed once,
+  with its back face's Fresnel transmission and the phase of a relay corrected for the exit medium:
+  the plate's spherical aberration. Reflections inside it are neglected (they return defocused by
+  2 t_w / n_w).
 * **Decay rates of any source** (`rates.py`). In the emitter's layer a source (p, m, Q) drives
   each helicity channel s through q_s = p + i s m/Z plus (1/6)Q:∇; the direct field is the dyadic
   expansion of Tai, the reflected one follows from the 2 × 2 R, S of the layer evaluated scaled

@@ -169,6 +169,9 @@ blank = the reference cannot compute it.
 | chiral films, circular and Gaussian-filled pupils: κ = 0 through the chiral path; achiral film under circular beams; a 2-D pupil sum (transmission, reflection off a metal, incoherent window) | method | R, T, detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films`, `::test_gaussian_fill` | 1e-9 (κ = 0); 1e-11 + 1e-13 abs (pupil sum) | suite |
 | chiral film as NA → 0: the Beer–Lambert dichroism 8πd Im κ/(λ ln 10) | analytic | CD of the detected power | `benchmarks/focused_chiral_checks.py` → `FOCUSED_CHIRAL_CHECKS.md`; `tests/test_focused_chiral.py::test_films` | 1e-4 at NA 0.02 | suite |
 | collimated Gaussian beam (`collimated_beam`, θ₀ = 1.3 mrad–0.1 rad) against a quadrature of plane-wave powers over exp(−2u/θ₀²): transmission, off a metal, a chiral film left and right | method | detected power | `benchmarks/collimated_checks.py` → `COLLIMATED_CHECKS.md`; `tests/test_collimated_beam.py::test_rows` | 1e-10 | suite |
+| detector aperture (disc, square pixel) against a brute-force image plane: a pupil ray sum and a 2-D quadrature of the flux; transmission, off a metal, defocus, a window crossed once | method | power through the aperture | `benchmarks/aperture_checks.py` → `APERTURE_CHECKS.md`; `tests/test_aperture.py::test_rows` | 1e-11 | suite |
+| detector aperture: a wide aperture under a Gaussian fill collects the cone average; a window crossed once against the single-pass integral | method | power through the aperture | `benchmarks/aperture_checks.py` → `APERTURE_CHECKS.md`; `tests/test_aperture.py::test_rows` | 1e-8 | suite |
+| detector aperture: a near-perfect mirror re-images the beam (sign conventions of the reflected p and s waves) | analytic | power through the aperture | `benchmarks/aperture_checks.py` → `APERTURE_CHECKS.md`; `tests/test_aperture.py::test_rows` | 1e-5 | suite |
 
 ## Cylinders
 

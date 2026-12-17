@@ -266,6 +266,14 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
     stack's total only; ``absorptance`` = 1 - R - T holds). A circular pupil ("left",
     "right") sees the helicity R and T of its rays; a linear or unpolarized pupil, over its
     full azimuth, the mean of the two helicities. The reference stack stays achiral.
+
+    A beam with an ``aperture`` (coherent) is detected through it (:mod:`pystratify.aperture`):
+    ``detected`` and ``reference`` are the powers through the aperture, focused at depth
+    ``offset[2]`` and collected at ``collection_focus``, converged to ``tolerance``
+    (``diagnostics['aperture_error']``, ``['aperture_nodes']``, ``['aperture_converged']``);
+    ``reflectance``, ``transmittance`` and the absorptances stay the cone averages. The stacks
+    are then all coherent, or end in one incoherent layer before the exit medium (a window
+    crossed once, its internal reflections neglected).
     """
     from .integration import integrate
     from .planar import layered_response
@@ -293,6 +301,7 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
     for beam in beams:
         if chiral is not None or _circular(beam) or beam.fill is not None:
             rows.append(_films_general(n, thickness, wavelength, beam, stacks, chiral, tolerance, max_evaluations))
+            _through_aperture(rows[-1], n, wavelength, beam, stacks, chiral, tolerance)
             continue
         out = {k: np.full(wavelength.size, np.nan) for k in ("reflectance", "transmittance", "absorptance", "detected",
                                                                "reference", "error")}
@@ -333,7 +342,34 @@ def focused_films(n, thickness, wavelength, beams, coherence=None, reference=Non
             out["error"][w], evaluations[w], converged[w] = total_error, total_evaluations, ok
         rows.append(dict(**out, layer_absorptance=layers,
                          diagnostics=dict(error=out["error"], evaluations=evaluations, converged=converged)))
+        _through_aperture(rows[-1], n, wavelength, beam, stacks, chiral, tolerance)
+    if any(beam.aperture is not None for beam in beams):
+        # beams without an aperture in the same call: nothing to converge
+        for row in rows:
+            row["diagnostics"].setdefault("aperture_error", np.zeros(wavelength.size))
+            row["diagnostics"].setdefault("aperture_nodes", np.zeros(wavelength.size, int))
+            row["diagnostics"].setdefault("aperture_converged", np.ones(wavelength.size, bool))
     return _result(rows, single, ("reflectance", "transmittance", "absorptance", "layer_absorptance"))
+
+
+def _through_aperture(row, n, wavelength, beam, stacks, chiral, tolerance):
+    """With ``beam.aperture``, replace a film row's detected and reference powers by those through the aperture
+    (:mod:`pystratify.aperture`); the cone-averaged R, T and absorptances stay."""
+    if beam.aperture is None:
+        return
+    from .aperture import aperture_power
+
+    W = wavelength.size
+    error, nodes, converged = np.zeros(W), np.zeros(W, int), np.ones(W, bool)
+    for w, lam in enumerate(wavelength):
+        for index, (n_stack, d_stack, c_stack) in enumerate(stacks):
+            k_row = chiral[1][w] if index == 0 and chiral is not None else None
+            power, info = aperture_power(n_stack[w], k_row, d_stack, lam, beam, c_stack, tolerance=tolerance)
+            row["detected" if index == 0 else "reference"][w] = power
+            error[w] = max(error[w], info["error"])
+            nodes[w] = max(nodes[w], info["nodes"])
+            converged[w] &= info["converged"]
+    row["diagnostics"].update(aperture_error=error, aperture_nodes=nodes, aperture_converged=converged)
 
 
 def _chiral_film_stack(n, kappa, thickness, coherence):

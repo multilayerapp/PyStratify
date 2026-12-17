@@ -36,6 +36,14 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   θ₀, as the coherent `FocusedBeam` whose angular spectrum is exp(−2 sin²θ/θ₀²): NA 6θ₀ with the Gaussian fill
   1/6. Films see its cone average (against an independent quadrature to 1e-15); a sphere or a cylinder at the
   waist, the plane wave times the beam's peak irradiance (`benchmarks/collimated_checks.py`). Round beams only.
+- **A film detected through a finite aperture** (provisional): `FocusedBeam(aperture=…, aperture_shape="disc" |
+  "square", collection_focus=…)` makes `focused_films` (and `solve_problem`) report the powers of the sample and
+  the reference through a pinhole, field stop or pixel in the image plane. The coherent beam's collected plane
+  waves interfere there through the stack's Jones matrix, so the focus depth (`offset[2]`) and the condenser's
+  focus matter; a thick incoherent window is crossed once with its spherical aberration. New
+  `aperture_flux` (the image-plane flux per azimuthal order), `best_collection_focus` and `plate_aberration`.
+  `benchmarks/aperture_checks.py` checks it against a brute-force image plane (5e-14), the cone average of a
+  wide aperture, a mirror that re-images the beam, and the plate's exact path.
 
 ## 0.12.2 — the two-point dyadic for an array of points
 

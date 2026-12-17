@@ -11386,6 +11386,42 @@
    "status": "suite"
   },
   {
+   "id": "films-focused-8",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "focused",
+   "reference": "detector aperture (disc, square pixel) against a brute-force image plane: a pupil ray sum and a 2-D quadrature of the flux; transmission, off a metal, defocus, a window crossed once",
+   "reference_kind": "method",
+   "quantity": "power through the aperture",
+   "script": "`benchmarks/aperture_checks.py` → `APERTURE_CHECKS.md`; `tests/test_aperture.py::test_rows`",
+   "tolerance": "1e-11",
+   "status": "suite"
+  },
+  {
+   "id": "films-focused-9",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "focused",
+   "reference": "detector aperture: a wide aperture under a Gaussian fill collects the cone average; a window crossed once against the single-pass integral",
+   "reference_kind": "method",
+   "quantity": "power through the aperture",
+   "script": "`benchmarks/aperture_checks.py` → `APERTURE_CHECKS.md`; `tests/test_aperture.py::test_rows`",
+   "tolerance": "1e-8",
+   "status": "suite"
+  },
+  {
+   "id": "films-focused-10",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "focused",
+   "reference": "detector aperture: a near-perfect mirror re-images the beam (sign conventions of the reflected p and s waves)",
+   "reference_kind": "analytic",
+   "quantity": "power through the aperture",
+   "script": "`benchmarks/aperture_checks.py` → `APERTURE_CHECKS.md`; `tests/test_aperture.py::test_rows`",
+   "tolerance": "1e-5",
+   "status": "suite"
+  },
+  {
    "id": "cylinders-plane-wave-1",
    "kind": "benchmark",
    "geometry": "cylinders",
