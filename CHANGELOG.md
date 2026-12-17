@@ -3,7 +3,7 @@
 Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/project/pystratify/) and
 [Zenodo](https://doi.org/10.5281/zenodo.23287561) (one DOI per version); `git log` has the full history.
 
-## Unreleased
+## 0.13.0 — chirality in every geometry, and what a measurement records
 
 - **Chiral (Pasteur) layers in films and cylinders**, in the convention of the chiral spheres
   (D = εE + iκH, B = μH − iκE; helicity ±1 sees n ± κ; `docs/API.md` ruling 2). `solve_chiral_films` solves a
