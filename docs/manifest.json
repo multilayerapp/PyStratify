@@ -11088,7 +11088,7 @@
    "kind": "benchmark",
    "geometry": "films",
    "source": "plane_wave",
-   "reference": "photometric artifacts (`pystratify.instrument`): thickness spread against a quadrature of 10^(−Ax); pinholes, stray light, detector compression against their formulas; slopes against central differences; the spread's first-order loss (ln 10/2)A² Var x",
+   "reference": "photometric artifacts (`pystratify.instrument`): thickness spread against a quadrature of 10^(−Ax); stray light, detector compression against their formulas; slopes against central differences; the spread's first-order loss (ln 10/2)A² Var x",
    "reference_kind": "analytic",
    "quantity": "recorded absorbance and its slope",
    "script": "`benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows`",

@@ -13,7 +13,6 @@ Artifacts (each a parameter of :func:`photometric_absorbance`; zero is absent):
   roughness): the area-averaged transmission <10^(-A x)> (Duysens' absorption flattening), in closed form,
   e^(-a) sinh(a w)/(a w) and exp(-a + a^2 w^2 / 2) Phi((1 - a w^2) / w) / Phi(1 / w), a = A ln 10, Phi the normal
   distribution function (the cut matters once a w^2 nears 1);
-* ``pinholes``: an area fraction p of the beam misses the sample (voids, cracks): p + (1 - p) T;
 * ``stray``: a fraction s of the reference power reaches the detector without crossing the sample, in the sample
   and the reference measurement alike: (T + s) / (1 + s);
 * ``compression``: a detector whose response to the (monochromatic) power is quadratic, V = I (1 - beta I), with
@@ -78,18 +77,16 @@ def _mean_transmission(A, spread, distribution):
     return m, LN10 * np.exp(-a) * (-shape + spread * dshape)
 
 
-def photometric_absorbance(A, *, spread=0.0, distribution="uniform", pinholes=0.0, stray=0.0, compression=0.0,
-                           slope=False):
+def photometric_absorbance(A, *, spread=0.0, distribution="uniform", stray=0.0, compression=0.0, slope=False):
     """The recorded absorbance of a sample of true (decadic) absorbance ``A`` under the artifacts of the module,
     elementwise; with ``slope=True``, ``(A_app, dA_app/dA)``."""
     A = np.asarray(A, float)
-    for name, value, top in (("spread", spread, 1.0), ("pinholes", pinholes, 1.0), ("stray", stray, np.inf),
-                             ("compression", compression, 1.0)):
+    for name, value, top in (("spread", spread, 1.0), ("stray", stray, np.inf), ("compression", compression, 1.0)):
         if isinstance(value, bool) or not (np.isfinite(value) and 0 <= value < top):
             raise ValueError(f"{name} must lie in [0, {top:g})")
     m, dm = _mean_transmission(A, spread, distribution)
-    T = (pinholes + (1 - pinholes) * m + stray) / (1 + stray)
-    dT = (1 - pinholes) * dm / (1 + stray)
+    T = (m + stray) / (1 + stray)
+    dT = dm / (1 + stray)
     V = T * (1 - compression * T) / (1 - compression)
     out = -np.log10(V)
     if not slope:

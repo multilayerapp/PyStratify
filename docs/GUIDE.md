@@ -282,13 +282,13 @@ import numpy as np
 from pystratify import instrument
 
 A = np.linspace(0.01, 2, 200)
-A_app, slope = instrument.photometric_absorbance(A, spread=0.2, pinholes=0.02, stray=0.01,
-                                                 compression=0.05, slope=True)
+A_app, slope = instrument.photometric_absorbance(A, spread=0.2, stray=0.01, compression=0.05,
+                                                 slope=True)
 g_scale = A * slope / A_app          # recorded g / true g
 ```
 
 `spread` is a thickness non-uniformity over the beam (`distribution="uniform"`, a wedge, or
-`"gaussian"`, roughness, cut at zero thickness); `pinholes` an uncovered area fraction; `stray` light that bypasses the
+`"gaussian"`, roughness, cut at zero thickness); `stray` light that bypasses the
 sample; `compression` a detector whose response V = I(1 − βI) is compressed by b = βI_ref at the
 reference power (a QCL or dispersive instrument). In an FT-IR the same detector acts on the
 interferogram: `interferogram_absorbance(B, A, b)` records a single-beam spectrum `B` on a grid

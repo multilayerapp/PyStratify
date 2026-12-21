@@ -37,7 +37,7 @@ def test_no_artifact_is_the_identity():
 def test_vcd_is_g_scaled_by_the_log_slope():
     """For small Delta A, the recorded dissymmetry g = Delta A / A is scaled by A f'(A) / f(A)."""
     A, dA = 0.7, 1e-6
-    kw = dict(spread=0.2, pinholes=0.02)
+    kw = dict(spread=0.2, stray=0.02)
     f, slope = inst.photometric_absorbance(A, slope=True, **kw)
     recorded = inst.photometric_absorbance(A + dA / 2, **kw) - inst.photometric_absorbance(A - dA / 2, **kw)
     np.testing.assert_allclose((recorded / f) / (dA / A), A * slope / f, rtol=1e-8)
@@ -51,7 +51,7 @@ def test_cone_rays_pass_through_pem_signals():
     assert m["vcd"].shape == m["absorbance"].shape == (2,)
 
 
-@pytest.mark.parametrize("kw", [dict(spread=-0.1), dict(spread=1.0), dict(pinholes=1.0), dict(stray=np.inf),
+@pytest.mark.parametrize("kw", [dict(spread=-0.1), dict(spread=1.0), dict(stray=-0.01), dict(stray=np.inf),
                                 dict(compression=1.0), dict(compression=True), dict(spread=0.1, distribution="flat")])
 def test_photometric_refusals(kw):
     with pytest.raises(ValueError):

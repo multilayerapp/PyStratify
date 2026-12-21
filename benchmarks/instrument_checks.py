@@ -6,10 +6,10 @@ What this script checks:
 
 * **each artifact against its definition**: the thickness spread against an adaptive quadrature (scipy's ``quad``)
   of 10^(-A x) over the uniform and the Gaussian distribution of x (cut at x = 0, also where A ln 10 w^2 > 1 and the
-  uncut average would turn over); pinholes, stray light and the detector's
-  compression against their transmission formulas; stray light is pinholes of area s / (1 + s); the artifacts
+  uncut average would turn over); stray light and the detector's
+  compression against their transmission formulas; the artifacts
   compose as the area average, the bypass, the detector;
-* **slopes**: the analytic dA_app/dA against a central difference, for each artifact and all four together;
+* **slopes**: the analytic dA_app/dA against a central difference, for each artifact and all three together;
 * **first order**: a small thickness spread lowers the absorbance by (ln 10 / 2) A^2 Var(x);
 * **the FT-IR detector on the interferogram**: no compression returns the true absorbance; NaN wherever the
   reference is zero; the FFT pipeline equals
@@ -80,21 +80,17 @@ def spread_against_quadrature():
 
 
 def bypass_and_detector():
-    name = "pinholes, stray light, detector compression: their transmission formulas"
+    name = "stray light, detector compression: their transmission formulas"
     T = 10 ** (-A_GRID)
-    p, s, b = 0.02, 0.01, 0.05
-    out = [close(name, "pinholes p = 0.02", inst.photometric_absorbance(A_GRID, pinholes=p), -np.log10(p + (1 - p) * T),
-                 1e-14),
-           close(name, "stray s = 0.01", inst.photometric_absorbance(A_GRID, stray=s), -np.log10((T + s) / (1 + s)), 1e-14),
-           close(name, "stray s is pinholes of area s / (1 + s)", inst.photometric_absorbance(A_GRID, stray=s),
-                 inst.photometric_absorbance(A_GRID, pinholes=s / (1 + s)), 1e-13),
+    s, b = 0.01, 0.05
+    out = [close(name, "stray s = 0.01", inst.photometric_absorbance(A_GRID, stray=s), -np.log10((T + s) / (1 + s)), 1e-14),
            close(name, "compression b = 0.05", inst.photometric_absorbance(A_GRID, compression=b),
                  A_GRID - np.log10((1 - b * T) / (1 - b)), 1e-13)]
     w = 0.2
     m = np.exp(-A_GRID * LN10) * np.sinh(A_GRID * LN10 * w) / (A_GRID * LN10 * w)
-    t = (p + (1 - p) * m + s) / (1 + s)
-    out.append(close(name, "all four: area average, then bypass, then detector",
-                     inst.photometric_absorbance(A_GRID, spread=w, pinholes=p, stray=s, compression=b),
+    t = (m + s) / (1 + s)
+    out.append(close(name, "all three: area average, then bypass, then detector",
+                     inst.photometric_absorbance(A_GRID, spread=w, stray=s, compression=b),
                      -np.log10(t * (1 - b * t) / (1 - b)), 1e-13))
     return out
 
@@ -103,9 +99,9 @@ def slopes():
     name = "slopes: dA_app/dA against a central difference (h = 1e-5)"
     out = []
     for label, kw in (("uniform spread 0.2", dict(spread=0.2)), ("Gaussian spread 0.1", dict(spread=0.1, distribution="gaussian")),
-                      ("small uniform spread 1e-6", dict(spread=1e-6)), ("pinholes 0.02", dict(pinholes=0.02)),
+                      ("small uniform spread 1e-6", dict(spread=1e-6)),
                       ("stray 0.01", dict(stray=0.01)), ("compression 0.05", dict(compression=0.05)),
-                      ("all four", dict(spread=0.2, pinholes=0.02, stray=0.01, compression=0.05))):
+                      ("all three", dict(spread=0.2, stray=0.01, compression=0.05))):
         h = 1e-5
         numeric = (inst.photometric_absorbance(A_GRID + h, **kw) - inst.photometric_absorbance(A_GRID - h, **kw)) / (2 * h)
         out.append(close(name, label, inst.photometric_absorbance(A_GRID, slope=True, **kw)[1], numeric, 1e-8))
