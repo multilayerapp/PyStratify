@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 import pystratify as ps
+from pystratify.decay import locate_shell
 from pystratify.chiral import _log_add
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
@@ -141,7 +142,7 @@ def test_emitter_energy_balance_with_sheets(r0):
         2: ps.Sheet.from_film(18 + 8j, 0.62, 614.0, 1.33**2, eps_normal=6 + 0.1j),
     }
     for n, kappa, mu in configs:
-        if np.imag(n[ps.locate_shell(radii, r0)]) != 0:
+        if np.imag(n[locate_shell(radii, r0)]) != 0:
             continue
         for p, m in (([0, 0, 1.0], None), ([0.3, -0.5, 0.8], [0.2j, 0.1, -0.4])):
             out = ps.emission_rates(

@@ -18,7 +18,7 @@ from .chiral import ChiralSolution, solve_chiral
 from .chiral_cylinder import ChiralCylinderSolution, helicity_cross_widths, solve_chiral_cylinder
 from .chiral_planar import ChiralFilmSolution, solve_chiral_films
 from .convergence import truncation_order
-from .decay import DecayRates, decay_rates, locate_shell
+from .decay import DecayRates, decay_rates
 from .drude import DRUDE, DrudeModel, free_path_correction, surface_damping_wavelength
 from .emission import EmissionPattern, dipole_far_field, source_covariance
 from .ensemble import ShellAverage, SpectralDensity, shell_average, spectral_density
@@ -35,7 +35,6 @@ from .farfield import (
     HelicityCrossSections,
     ScatteringPattern,
     amplitude_matrix,
-    angular_functions,
     cross_sections,
     helicity_cross_sections,
     mueller_matrix,
@@ -47,7 +46,6 @@ from .pairs import GreenDyadic, green_dyadic
 from .normalized import NormalizedRates, NormalizedTerms, normalized_decay_rates, normalized_terms
 from .rates import EmissionRates, emission_rates
 from .sheets import Feibelman, Sheet, graphene_conductivity
-from .riccati import log_riccati
 from .solver import TE, TM, Solution, solve
 from .problem import Problem, PlaneWave, PointDipole, FocusedBeam, collimated_beam
 from .aperture import aperture_flux, best_collection_focus, plate_aberration
@@ -55,7 +53,6 @@ from .observables import solve_problem, solve_focused
 from .focused import (
     FocusedField,
     FocusedResult,
-    focal_field,
     focused_cylinders,
     focused_field_cylinders,
     focused_field_films,
@@ -81,7 +78,7 @@ __all__ = [
     "Problem", "PlaneWave", "PointDipole", "FocusedBeam", "collimated_beam", "solve_problem",
     "solve_focused", "aperture_flux", "best_collection_focus", "plate_aberration",
     "focused_films", "focused_spheres", "focused_cylinders", "FocusedResult",
-    "focused_field_films", "focused_field_spheres", "focused_field_cylinders", "FocusedField", "focal_field",
+    "focused_field_films", "focused_field_spheres", "focused_field_cylinders", "FocusedField",
     "solve_cylinder", "CylinderSolution", "cross_widths", "cylinder_pattern",
     "Medium", "solve_anisotropic_films", "AnisotropicFilmSolution", "AnisotropicFilmSource", "DipoleFilmRates",
     "solve_anisotropic_sphere", "AnisotropicSphereSolution", "solve_anisotropic_cylinder", "AnisotropicCylinderSolution",
@@ -113,7 +110,6 @@ __all__ = [
     "dipole_far_field",
     "EmissionPattern",
     "source_covariance",
-    "angular_functions",
     "near_field",
     "NearField",
     "energy_density",
@@ -126,7 +122,6 @@ __all__ = [
     "DecayRates",
     "emission_rates",
     "EmissionRates",
-    "locate_shell",
     "Feibelman",
     "Sheet",
     "graphene_conductivity",
@@ -134,7 +129,6 @@ __all__ = [
     "DrudeModel",
     "free_path_correction",
     "surface_damping_wavelength",
-    "log_riccati",
     "normalized_decay_rates",
     "casimir_polder", "casimir_polder_films",
     "CasimirPolder",

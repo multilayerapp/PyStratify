@@ -15,6 +15,16 @@ from numpy.lib.scimath import arcsin
 
 import numpy as np
 
+__all__ = [
+    "make_2x2_array", "is_forward_angle", "admittance_index", "is_evanescent_angle", "snell", "list_snell",
+    "coh_tmm_wavelength_sweep", "interface_r", "interface_t", "R_from_r", "T_from_t", "power_entering_from_r",
+    "interface_R", "interface_T", "coh_tmm", "coh_tmm_reverse", "psi_delta", "ellips", "unpolarized_RT",
+    "position_resolved", "find_in_structure", "find_in_structure_with_inf", "layer_starts", "absorp_analytic_fn",
+    "absorp_in_each_layer", "pim_tmm", "pim_tmm_direct", "phase_average_tmm", "inc_group_layers", "inc_tmm",
+    "inc_absorp_in_each_layer", "pim_absorp_in_each_layer", "inc_find_absorp_analytic_fn", "inc_field",
+    "layered_response",
+]
+
 JAX_AVAILABLE = False
 
 import sys

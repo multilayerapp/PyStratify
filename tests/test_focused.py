@@ -15,6 +15,7 @@ import pytest
 from scipy.special import spherical_jn, spherical_yn
 
 import pystratify as ps
+from pystratify.farfield import angular_functions
 from pystratify import focused as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
@@ -65,7 +66,7 @@ def test_vector_harmonics_are_orthonormal_and_match_bohren_huffman():
                     inner = np.sum(np.conj(X[a][i]) * X[b][j] * weights)
                     assert abs(inner - (a == b and i == j)) < 1e-12
     # m = 1: pi_l1 and tau_l1 are the Bohren-Huffman pi_l, tau_l up to the normalization (and CS sign)
-    pi_bh, tau_bh = ps.angular_functions(np.arange(1, L + 1), np.arccos(x))
+    pi_bh, tau_bh = angular_functions(np.arange(1, L + 1), np.arccos(x))
     P, pi, tau = blocks[1]
     for l in range(1, L + 1):
         c = -np.sqrt((2 * l + 1) / (2 * l * (l + 1)))

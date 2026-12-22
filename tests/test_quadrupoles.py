@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 
 import pystratify as ps
+from pystratify.decay import locate_shell
 from pystratify.rates import _icosahedral_rotations
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
@@ -156,7 +157,7 @@ def test_current_loop_moments():
     radii, n, mu = [50.0, 70.0], [1.45, 1.6, 1.33], [1.3, 1.7, 1.1]
     p, m = np.array([0.3, 0.1, 0.8]), np.array([0.2j, 0.1, -0.4])
     for position in ([0, 0, 30.0], [0, 0, 60.0], [0, 0, 100.0]):
-        mu_d = mu[ps.locate_shell(radii, position[2])]
+        mu_d = mu[locate_shell(radii, position[2])]
         loop = ps.emission_rates(radii, n, LAM, position, p, magnetic_moment=m, mu=mu, magnetic_convention="current")
         dual = ps.emission_rates(radii, n, LAM, position, p, magnetic_moment=mu_d * m, mu=mu)
         z_h = 1.1 / 1.33

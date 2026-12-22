@@ -10,7 +10,7 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   nonreciprocal (Tellegen) layers, on isotropic or crystalline substrates, at any angle and azimuth. It returns the
   (p, s) and helicity matrices, the absorption of each layer and the field at any depth. No layer is expanded in
   eigenmodes, so critical angles, optic axes and exceptional points need no special case (`benchmarks/anisotropic_checks.py`:
-  a 40-digit transfer matrix, closed forms, conservation laws and pyElli).
+  a 40-digit transfer matrix, closed forms, conservation laws, pyElli and PyMoosh).
 - **Point sources in those films** (provisional): `AnisotropicFilmSource` gives the total, escaping, guided and
   absorbed power of an electric, magnetic or chiral dipole of any orientation from one integration, and its emission
   pattern by helicity (`benchmarks/anisotropic_emission_checks.py`: `FilmSource`, energy, reciprocity, the static limit
@@ -32,6 +32,8 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   PyMoosh's nonlocal films, and emitters against closed forms at a plane, a sphere and a wire.
 - `Problem` takes a `Medium` for any region, `PlaneWave` an `azimuth`, and a `PointDipole` may now sit beside chiral
   regions (`kappa`) in every geometry; it was refused before.
+- The internal helpers `angular_functions`, `log_riccati`, `locate_shell` and `focal_field` left the package's namespace,
+  as `docs/API.md` announced; they stay importable from their modules. `pystratify.planar` has an `__all__`.
 - `chiral_planar`'s docstring said r_p = r_s at normal incidence; its (and `coh_tmm`'s) convention is r_p = −r_s.
 
 - **Nonlocal (hydrodynamic) metals in films, cylinders and spheres** (provisional), under plane waves and electric or

@@ -31,6 +31,14 @@ def test_every_export_has_exactly_one_place():
     placed = [name for names in sections.values() for name in names]
     assert sorted(set(placed)) == sorted(placed), "a name is listed twice"
     exported = set(pystratify.__all__)
-    assert set(placed) - exported == set(), "API.md lists a name that is not exported"
+    internal = set(sections["Internal"])
+    assert not internal & exported, "an internal name is exported"
+    assert set(placed) - internal - exported == set(), "API.md lists a name that is not exported"
     assert exported - set(placed) == set(), "an exported name has no place in API.md"
 
+
+def test_planar_exports_what_the_contract_names():
+    from pystratify import planar
+    line = next(line for line in API.read_text().splitlines() if line.startswith("| `pystratify.planar`"))
+    assert all(f"`{name}`" in line for name in planar.__all__)
+    assert all(callable(getattr(planar, name)) for name in planar.__all__)

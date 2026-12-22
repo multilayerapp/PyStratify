@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import pystratify as ps
+from pystratify.riccati import log_riccati
 from pystratify.normalized import auxiliary
 from pystratify.references import layered_decay_rates
 
@@ -31,7 +32,7 @@ def test_auxiliary_functions_against_log_riccati():
         L = 600
         tol = 1e-10 + 2e-12 * abs(z)  # near real zeros of psi both sides lose ~|z| eps
         A, B, P, lj = auxiliary(z, L)
-        lp, lx = ps.log_riccati(np.array([z]), L)
+        lp, lx = log_riccati(np.array([z]), L)
         l = np.arange(1, L)
         assert np.allclose(np.exp(lp[0, l] + lx[0, l]), P[l], rtol=tol, atol=0)
         d_psi = np.exp(lp[0, l - 1] - lp[0, l]) - l / z

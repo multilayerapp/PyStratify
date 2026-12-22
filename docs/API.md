@@ -1,8 +1,8 @@
 # PyStratify public API — the 1.0 contract
 
 **Status: ruled by Ilia on 2026-10-10** (roadmap WP0.4);
-it binds from 1.0. Every name in `pystratify.__all__` (72 at 0.10.2) sits in exactly one of the
-four lists below — 56 frozen, 8 provisional, 4 legacy, 4 internal; `tests/test_api_contract.py`
+it binds from 1.0. Every name in `pystratify.__all__` sits in exactly one of the first three lists
+below, and the internal names in none of them; `tests/test_api_contract.py`
 fails if a name is added to `__all__` without being placed here, or placed twice. The judgement
 calls and their reasons are under **Rulings** at the end.
 
@@ -18,7 +18,7 @@ calls and their reasons are under **Rulings** at the end.
 - **Legacy** — works unchanged through 1.x, stays tested and documented, but a frozen entry point
   does the same job with the same numbers. New features land only on the frozen path. A
   `DeprecationWarning` no earlier than 1.1; removal no earlier than 2.0.
-- **Internal** — leaves `__all__` at 1.0. Still importable from its module (`pystratify.farfield`,
+- **Internal** — not in `pystratify`. Importable from its module (`pystratify.farfield`,
   …), but with no promise; a numerical building block, not an API.
 
 How the lists were drawn: the unified entry points the roadmap names; every type those entry points
@@ -192,7 +192,7 @@ yet; when they do, the shared form may live under `Problem`.
 | `normalized_terms` | function | the per-order Green's forms inside the normalized route; kept reachable as a documented research hook |
 | `NormalizedTerms` | class | returned by `normalized_terms` |
 
-## Internal (leave `__all__` at 1.0)
+## Internal
 
 | name | kind | where it stays importable | why |
 |---|---|---|---|
@@ -205,7 +205,7 @@ yet; when they do, the shared form may live under `Problem`.
 
 | module | status | notes |
 |---|---|---|
-| `pystratify.planar` | **frozen** (its public functions) | Byrnes's `tmm` lineage (MIT notice in `PLANAR-LICENSE.txt`), so its signatures are the ones `tmm` users already know: `coh_tmm`, `inc_tmm`, `coh_tmm_wavelength_sweep`, `position_resolved`, `absorp_in_each_layer`, `inc_absorp_in_each_layer`, `pim_tmm`, `pim_tmm_direct`, `pim_absorp_in_each_layer`, `phase_average_tmm`, `layered_response`, `ellips`, `unpolarized_RT`, `coh_tmm_reverse`, `interface_r`/`interface_t`/`interface_R`/`interface_T`, `snell`, `list_snell`, `admittance_index`, `is_forward_angle`, `is_evanescent_angle`, `find_in_structure`, `find_in_structure_with_inf`, `layer_starts`, `inc_group_layers`, `inc_find_absorp_analytic_fn`, `power_entering_from_r`, `R_from_r`, `T_from_t`, `make_2x2_array`. Added after 0.11.0 (assurance WP07-D2, taking over physics multilayer.app's API held alone), and **provisional until 1.0** (Ilia, 2026-11-05: shipped and tested, but their signatures may change in a 1.x minor with a changelog note): `psi_delta` (ψ, Δ from r_s, r_p; NaN where an amplitude vanishes), `inc_field` (|E|², |H|² of a stack with incoherent layers, from `inc_tmm`'s output), `position_resolved`'s `Hx`, `Hy`, `Hz`, `ellips`'s `mu_list`, and `inc_tmm`'s `th_list`, `pol`, `n_list`, `d_list`, `c_list`, `th_0`, `lam_vac`. The site's whole film calculator runs on it (`multilayer/backend/tmm/tmm_core.py`). **It has no `__all__`**, so the backend's `from pystratify.planar import *` also re-exports `numpy` and the module's imports; 1.0 should give it one. |
+| `pystratify.planar` | **frozen** (its public functions) | Byrnes's `tmm` lineage (MIT notice in `PLANAR-LICENSE.txt`), so its signatures are the ones `tmm` users already know: `coh_tmm`, `inc_tmm`, `coh_tmm_wavelength_sweep`, `position_resolved`, `absorp_in_each_layer`, `inc_absorp_in_each_layer`, `pim_tmm`, `pim_tmm_direct`, `pim_absorp_in_each_layer`, `phase_average_tmm`, `layered_response`, `ellips`, `unpolarized_RT`, `coh_tmm_reverse`, `interface_r`/`interface_t`/`interface_R`/`interface_T`, `snell`, `list_snell`, `admittance_index`, `is_forward_angle`, `is_evanescent_angle`, `find_in_structure`, `find_in_structure_with_inf`, `layer_starts`, `inc_group_layers`, `inc_find_absorp_analytic_fn` and the `absorp_analytic_fn` it returns, `power_entering_from_r`, `R_from_r`, `T_from_t`, `make_2x2_array`. Added after 0.11.0 (assurance WP07-D2, taking over physics multilayer.app's API held alone), and **provisional until 1.0** (Ilia, 2026-11-05: shipped and tested, but their signatures may change in a 1.x minor with a changelog note): `psi_delta` (ψ, Δ from r_s, r_p; NaN where an amplitude vanishes), `inc_field` (|E|², |H|² of a stack with incoherent layers, from `inc_tmm`'s output), `position_resolved`'s `Hx`, `Hy`, `Hz`, `ellips`'s `mu_list`, and `inc_tmm`'s `th_list`, `pol`, `n_list`, `d_list`, `c_list`, `th_0`, `lam_vac`. The site's whole film calculator runs on it (`multilayer/backend/tmm/tmm_core.py`). Its `__all__` lists exactly these names. |
 | `pystratify.stable` | **provisional** (its `__all__`) | the stable coherent planar kernel (WP07, 2026-11-03): `stable_tmm` over a grid of wavelengths and angles by Redheffer star products, with `Layer`, `Repeat` (nestable repeat groups), `BlochExit`, `PEC_INDEX`/`is_pec`, `from_lists`, `block_period` and `expanded_layer_count`; `planar.coh_tmm`'s conventions. multilayer.app's replication corpus and calculator call it; its signatures may change in a 1.x minor until films gain `Problem`-level long stacks |
 | `pystratify.dispersion` | **provisional** (its `__all__`) | parametric dielectric functions (Cauchy, Sellmeier, poles, Lorentz, Gaussian, Tauc-Lorentz, Cody-Lorentz, Drude, Bruggeman, Maxwell Garnett, tables), new in 0.11.0. The oscillator forms are multilayer.app's, parameter for parameter |
 | `pystratify.drude` | **provisional** (its `__all__`) | the energy-form Drude model and its fit, the free-path (size) correction and the Fermi velocity (`DrudeEnergyModel`, `fit_drude`, `free_path_permittivity`, `layer_effective_path`, `free_electron_fermi_velocity`, alongside the earlier `DrudeModel`, `DRUDE`, `free_path_correction`), taken over from multilayer.app's API in assurance WP07-D2; the API's `/spheres/drude` runs on it. Provisional until 1.0 (Ilia, 2026-11-05) |
@@ -213,7 +213,7 @@ yet; when they do, the shared form may live under `Problem`.
 | `pystratify.ellipsometry` | **provisional** (its `__all__`) | Ψ/Δ in the instrument convention, Woollam and SENTECH readers, `fit` and `fit_nk`, new in 0.11.0; its signatures may change in a 1.x minor until films gain `Problem`-level ellipsometry |
 | `pystratify.instrument` | **provisional** (its `__all__`) | what an absorbance or VCD measurement does to a sample's true values: photometric artifacts in closed form (`photometric_absorbance`: thickness spread, stray light, detector compression, with the slope), an FT-IR detector quadratic in the interferogram (`interferogram_absorbance`), `tilt_factor`, `lognormal_average`; oriented films at normal incidence in Jones calculus (`axis_tensor`, `oriented_film_jones`, `oriented_film_cone`, `back_face`, `transflection`) through a polarization-modulation (PEM) VCD instrument (`retarder`, `pem_signals`, `pem_apparent`); `benchmarks/instrument_checks.py` |
 | `pystratify.references` | **frozen** (its `__all__`) | extended-precision and classical references (`bhmie`, `sphere_extinction`, …); needs `mpmath` |
-| `pystratify.problem.check_focused` | internal | the backend imports it (`multilayer/backend/emission.py`) to validate a beam before a job; 1.0 should either export it as a frozen validator or let the backend construct a `Problem` and catch its error |
+| `pystratify.problem.check_focused` | internal | constructing a `Problem` with the beam runs it and raises its `ValueError` |
 | everything else | internal | including the private planar helpers the backend's tests reach for (`_prepare_coherent_inputs`, `_coh_tmm_amplitudes_numpy`, `_coh_tmm_amplitudes_jax`) |
 
 ## Rulings (Ilia, 2026-10-10)
@@ -229,7 +229,3 @@ yet; when they do, the shared form may live under `Problem`.
    are kept and documented through 1.x, superseded by `decay_rates`/`emission_rates`.
 5. The README's 0.9.0 wording "advanced legacy sphere APIs" is replaced: the sphere API is part of
    the stable surface, as listed here.
-
-Still to do before 1.0 is tagged: give `pystratify.planar` an `__all__` (its public functions, as
-listed above), and either export `check_focused` or have the backend validate by constructing a
-`Problem`.

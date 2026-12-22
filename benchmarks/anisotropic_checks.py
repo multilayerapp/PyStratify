@@ -380,7 +380,27 @@ def pyelli():
     return [row("three tilted uniaxial and biaxial films on glass, 30-65 deg: pyElli's Berreman solver", "max |R_pp, R_ps, R_sp, R_ss - pyElli|", worst, 1e-10)]
 
 
-CHECKS = (limits, extended_precision, closed_forms, conservation, degenerate, pyelli)
+def pymoosh():
+    """Complex r and t. PyMoosh's reflected p has the opposite sign, and its exit medium takes the angle of incidence
+    unrefracted, so both half-spaces are the same here."""
+    import contextlib
+    import io
+
+    from PyMoosh.anisotropic import AniMaterial, AniStructure, coefficients_ani, rotate_permittivity
+
+    worst = 0.0
+    for indices, axis, turn, angle in (((1.5, 1.5, 1.8), [0, 1, 0], 0.6, 50.0), ((1.5, 1.65, 1.9), [0, 0, 1], 0.7, 50.0),
+                                       ((1.5, 1.65, 1.9), [1, 2, 0.5], 0.8, 23.0), ((1.5, 1.65 + 0.02j, 1.9 + 0.05j), [1, 2, 0.5], 0.8, 23.0)):
+        eps = [complex(v) ** 2 for v in indices]
+        with contextlib.redirect_stdout(io.StringIO()):
+            stack = AniStructure([1.69, AniMaterial(eps)], [0, 1, 0], [0.0, 180.0, 0.0], [0.0, turn, 0.0], ["z", np.array(axis), "z"], verbose=False)
+            c = np.reshape(coefficients_ani(stack, 600.0, angle * DEG), (2, 2, 2))
+        s = solve_anisotropic_films([1.3, Medium(rotate_permittivity(np.diag(eps), turn, np.array(axis))), 1.3], [inf, 180.0, inf], 600.0, angle * DEG)
+        worst = max(worst, _worst(s.t_ps - c[0], s.r_ps - np.array([[-1], [1]]) * c[1]))
+    return [row("four tilted crystals, one absorbing, between equal media: PyMoosh's Berreman solver", "max |r, t - PyMoosh|", worst, 1e-10)]
+
+
+CHECKS = (limits, extended_precision, closed_forms, conservation, degenerate, pyelli, pymoosh)
 
 if __name__ == "__main__":
     rows = []

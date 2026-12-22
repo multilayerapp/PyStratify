@@ -27,6 +27,11 @@ def test_against_pyelli():
     assert_rows(anisotropic_checks.pyelli())
 
 
+def test_against_pymoosh():
+    pytest.importorskip("PyMoosh")
+    assert_rows(anisotropic_checks.pymoosh())
+
+
 def test_batch_equals_single_points():
     lam, angle = np.array([500.0, 620.0, 700.0]), np.array([0.0, 0.8])
     n = 1.5 + 0.1 * lam / 700
