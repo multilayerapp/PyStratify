@@ -5,6 +5,7 @@
 tests.test_fem_ngsolve*	ngsolve	T3: local bench env `ngsolve` (verify_all.py)
 tests.test_fdtd_meep*	meep	T3: local bench env `meep` (conda)
 tests.test_mnpbem_spheres*	Octave	T3: local GNU Octave + MNPBEM
+tests.test_opensans_nonlocal*	Octave	T3: local GNU Octave + OpenSANS (a hand download)
 tests.test_smuthi_spheres*	smuthi	T3: local bench env `smuthi` (Python 3.10)
 tests.test_planar_emission_references*	smuthi	T3: local bench env `smuthi` (Python 3.10)
 tests.test_tmmax_films*	tmmax	T3: local bench env `tmmax` (jax)

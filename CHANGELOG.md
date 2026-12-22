@@ -30,6 +30,9 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 - **Hydrodynamic metals against the literature** (`benchmarks/nonlocal_checks.py`): wires (Raza, Toscano, Yan), a Drude
   sphere (Christensen), a film's standing waves (Melnyk & Harrison), nanoshells and a 40-shell onion with GNOR (Dong),
   PyMoosh's nonlocal films, and emitters against closed forms at a plane, a sphere and a wire.
+- **Hydrodynamic metals against OpenSANS** (`benchmarks/opensans_nonlocal.py`): complex amplitudes of films, cylinders
+  (oblique incidence included) and spheres of up to four layers, metal on metal included, agree with that independent
+  S-matrix code to 2e-12.
 - `Problem` takes a `Medium` for any region, `PlaneWave` an `azimuth`, and a `PointDipole` may now sit beside chiral
   regions (`kappa`) in every geometry; it was refused before.
 - The internal helpers `angular_functions`, `log_riccati`, `locate_shell` and `focal_field` left the package's namespace,

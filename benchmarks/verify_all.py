@@ -52,6 +52,7 @@ REPORTS = [
     ("anisotropic_emission_checks", "bench", "ANISOTROPIC_EMISSION_CHECKS.md"),
     ("anisotropic_radial_checks", "bench", "ANISOTROPIC_RADIAL_CHECKS.md"),
     ("interface_checks", "bench", "INTERFACE_CHECKS.md"), ("nonlocal_checks", "bench", "NONLOCAL_CHECKS.md"),
+    ("opensans_nonlocal", "bench", "OPENSANS.md"),
     ("focused_checks", "bench", "FOCUSED_CHECKS.md"), ("sphere_checks", "bench", "SPHERE_CHECKS.md"),
     ("sphere_emitter_checks", "bench", "SPHERE_EMITTER_CHECKS.md"), ("planar_codes", "bench", "PLANAR_CODES.md"),
     ("dispersion_codes", "bench", "DISPERSION_CODES.md"), ("ellipsometry_codes", "bench", "ELLIPSOMETRY_CODES.md"),

@@ -76,7 +76,7 @@ blank = the reference cannot compute it.
 | smuthi (T-matrix + Sommerfeld, dipole sources) | code | | ● | | | | | ○ | ● | |
 | Meep (FDTD; cylindrical coordinates where the source is on axis) | code | | ● | | ○ | ● | | ○ | ● | |
 | NGSolve (finite elements) | code | | | | | ● | | | ○ | |
-| OpenSANS (CPC 2023, nonlocal) | code | | | | ○ | | | ○ | | |
+| OpenSANS (S-matrices, nonlocal metals, under GNU Octave) | code | ● | | | ● | | | ● | | |
 | Raza, Toscano, Yan, Christensen, Melnyk & Harrison, Dong (nonlocal metals) | paper | ● | | | ● | | | ● | | |
 | Majic & Le Ru 2020; Yuan, Zhu & Zhu 2023/24; Wu et al. 1991/1997 | paper | | | | | | | ◐ | ◐ | |
 | Guzatov & Klimov 2012 | paper | | | | | | | | ● ◐ | |
@@ -117,6 +117,7 @@ blank = the reference cannot compute it.
 | **PyMoosh** `incoherent.py` | code | incoherent R, T of coherent films on a thick incoherent substrate: the **first independent incoherent reference** | `benchmarks/planar_codes.py` → `PLANAR_CODES.md`; `tests/test_planar_codes.py` | 1e-12; observed ≤ 5e-15 | suite (`benchmarks` extra) |
 | **PyMoosh** `anisotropic.py` | code | complex r and t (p, s) of four tilted crystals, one absorbing, between equal media (its exit medium takes the angle of incidence unrefracted, so only equal half-spaces compare) | `benchmarks/anisotropic_checks.py` → `ANISOTROPIC_CHECKS.md`; `tests/test_anisotropic.py::test_against_pymoosh` | 1e-10 | suite (`benchmarks` extra) |
 | **PyMoosh** `non_local.py` | code | hydrodynamic silver films, one and three nonlocal layers: complex r_p, and T from its t (its own T indexes the permittivities twice) | `benchmarks/nonlocal_checks.py` → `NONLOCAL_CHECKS.md`; `tests/test_nonlocal_checks.py::test_rows` | 1e-11 | suite (`benchmarks` extra) |
+| **OpenSANS** (Mystilidis, Zheng & Vandenbosch 2023, S-matrices of the interfaces), hydrodynamic films of up to three layers, metal on metal and a hydrodynamic substrate included, 0–70° | code | complex r and t, s and p | `benchmarks/opensans_nonlocal.py` → `OPENSANS.md`; `tests/test_opensans_nonlocal.py::test_rows` | 1e-10; observed ≤ 3.1e-15 | suite (GNU Octave, a hand download) |
 | **tmmax** (JAX transfer matrix, float32) | code | R, T of five stacks (single layers, two layers, a 5-pair mirror, metal-dielectric) × 3 wavelengths × 3 angles × s, p | `benchmarks/tmmax_films.py` → `TMMAX_FILMS.md`; `tests/test_tmmax_films.py` | 2e-6 (float32; observed ≤ 4.2e-7). **tmmax 1.1.4 is wrong for two or more coherent layers** (up to 0.79 in R): its scan step builds a (2, 2, 1) array that `matmul` broadcasts — reported upstream (#45) and fixed on tmmax's main 2026-02-11, unreleased on PyPI; with the step fixed it agrees, shipped multilayers are shown, not asserted | suite where tmmax is installed |
 | isotropic and chiral limits of the 4×4 solver: `coh_tmm`, `solve_chiral_films`, `stable`'s uniaxial layers | method | r, t, R, T, fields | `benchmarks/anisotropic_checks.py` → `ANISOTROPIC_CHECKS.md`; `tests/test_anisotropic.py::test_rows` | the rows' own | suite |
 | `pystratify.stable` (scattering matrices, Redheffer star) against `planar.coh_tmm` (projective sweeps) | method | r, t, R, T on 160 random stacks (lossless and absorbing, oblique s and p, absorbing exits), a prism beyond the critical angle with evanescent layers, a wavelength × angle grid, an absorbing incident medium, 400 random layers, and an 8192-layer periodic stack in and around its stop band | `benchmarks/stable_checks.py` → `STABLE_CHECKS.md`; `tests/test_stable.py::test_isotropic_stacks_against_coh_tmm`, `::test_long_stacks_stay_finite_and_match_coh_tmm` | 1e-12 (1e-10 on 400 and 8192 layers); observed ≤ 1.8e-14 (1.7e-12) | suite |
@@ -195,7 +196,7 @@ blank = the reference cannot compute it.
 | Bessel boundary equations solved directly | analytic | coefficients, cross widths | `benchmarks/unified_checks.py` → `UNIFIED_CHECKS.md`; `tests/test_unified.py::test_cylinder_against_bessel_boundary_equations` | 1e-12 | suite |
 | homogeneous cylinder fields; index-matched limit | analytic | E, H | `benchmarks/unified_checks.py` → `UNIFIED_CHECKS.md`; `tests/test_unified.py::test_cylinder_homogeneous_fields` | 1e-10 | suite |
 | **treams**, oblique incidence | code | cross widths, coefficients | `benchmarks/unified_checks.py` → `UNIFIED_CHECKS.md`; `tests/test_unified.py::test_oblique_cylinder_against_treams` | 1e-12 | suite |
-| **OpenSANS** (*Comput. Phys. Commun.* 2023) | code | oblique multilayer cylinders, local and hydrodynamic | to build: `benchmarks/cylinder_codes.py`; obtain the CPC program | 1e-8 | to build |
+| **OpenSANS** (Mystilidis, Zheng & Vandenbosch 2023, S-matrices of the interfaces), hydrodynamic wires and shells of up to four layers, at normal and oblique incidence | code | complex T-matrix, orders −4…4 | `benchmarks/opensans_nonlocal.py` → `OPENSANS.md`; `tests/test_opensans_nonlocal.py::test_rows` | 1e-10; observed ≤ 2.0e-12 | suite (GNU Octave, a hand download) |
 | canonical cylinder papers (Bohren & Huffman's infinite cylinder; coated fibres) | paper | Q_ext, Q_sca | Bohren & Huffman Fig. 8.7 `crosscheck/classics/bohren_huffman_1983.py` (7/7); Ruan & Fan 2010 superscattering rod `crosscheck/classics/ruan_fan_2010.py` (5/5); Ruppin 2001 Na wire `crosscheck/classics/ruppin_2001.py` (5/5) | plotting precision; printed digits | crosscheck |
 | chiral (Pasteur) layers, κ = 0: `solve_cylinder` | method | T-matrix, normal and oblique incidence | `benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_kappa_zero_is_the_achiral_solver` | 1e-12 | suite |
 | **treams**, chiral cylinders (homogeneous, shells, μ ≠ 1) | code | helicity T-matrix, cross widths | `benchmarks/chiral_cylinder_checks.py` → `CHIRAL_CYLINDER_CHECKS.md`; `tests/test_chiral_cylinder.py::test_against_treams` | 1e-11; observed ≤ 5.2e-15 | suite (`benchmarks` extra) |
@@ -264,6 +265,7 @@ blank = the reference cannot compute it.
 | extended-precision nonlocal global matrix | precision | hydrodynamic spheres, both metal contacts | `tests/nonlocal_reference.py`; `tests/test_nonlocal_sphere.py` | the tests' own | suite |
 | lognormal size average (`pystratify.instrument.lognormal_average`) against the lognormal's moments and its area weight's exact tail | analytic | ensemble cross sections | `benchmarks/instrument_checks.py` → `INSTRUMENT_CHECKS.md`; `tests/test_instrument.py::test_rows` | 1e-6 | suite |
 | Christensen 2014, a hydrodynamic Drude sphere | paper | resonances of l = 1–3 | `benchmarks/nonlocal_checks.py` → `NONLOCAL_CHECKS.md`; `tests/test_nonlocal_checks.py::test_rows` | the next order in 1/R | suite |
+| **OpenSANS** (Mystilidis, Zheng & Vandenbosch 2023, S-matrices of the interfaces), hydrodynamic spheres and shells of up to four layers | code | complex T-matrix, l = 1…4 | `benchmarks/opensans_nonlocal.py` → `OPENSANS.md`; `tests/test_opensans_nonlocal.py::test_rows` | 1e-10; observed ≤ 1.7e-12 | suite (GNU Octave, a hand download) |
 | radially axial crystals, magneto-optic and chiral layers: `solve`, `solve_chiral`, closed forms, fine laminates, the flat limit | method | T-matrix, fields, absorption | `benchmarks/anisotropic_radial_checks.py` → `ANISOTROPIC_RADIAL_CHECKS.md`; `tests/test_anisotropic_radial.py` | the rows' own | suite |
 | `solve(sheets=…)`, `shell_energy`; Poynting's variation theorem | method | T-matrix with sheets and Feibelman surfaces; stored energy, crystals and chiral media included | `benchmarks/interface_checks.py` → `INTERFACE_CHECKS.md`; `tests/test_interfaces.py::test_rows` | 1e-14; 1e-9 | suite |
 
@@ -308,7 +310,7 @@ blank = the reference cannot compute it.
   built. The classic papers (`crosscheck/classics/`, 16 scripts, every toleranced check passing) now cover the
   paper rows for OLED emitters (Neyts), Bohren & Huffman's cylinder, FT-IR fibres (Davis 2011), Kerker and
   nanoshells (Fu, Prodan) and Anger–Novotny quenching. Still to build: Furno's OLEDs, Davis 2010's film, a nanowire
-  emitter, an FT-IR sphere paper and Oldenburg's nanoshells (WP1.6, with the classics' second wave); OpenSANS needs its CPC program library download.
+  emitter, an FT-IR sphere paper and Oldenburg's nanoshells (WP1.6, with the classics' second wave).
 
 - **Films now have two independent codes** (2026-10-10): PyMoosh and pyElli agree with
   `pystratify.planar` to ≤ 1.2e-14 in R, T, r, t and per-layer A, and to ≤ 6e-13° in Ψ and Δ, including

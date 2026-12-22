@@ -177,7 +177,8 @@ plasma frequencies do. Refused: focused beams, incoherent layers, chirality, cir
 exterior inside the gas. Not computed: sphere emission patterns, fields inside the gas and the guided modes of an
 undamped (γ = 0) stack.
 `benchmarks/NONLOCAL_CHECKS.md` holds the model against published wires, spheres, films and nanoshells, another code, and
-closed forms for emitters.
+closed forms for emitters; `benchmarks/OPENSANS.md` compares its films, cylinders and spheres with an independent S-matrix
+code, amplitude by amplitude.
 
 ## Thin-film ellipsometry
 

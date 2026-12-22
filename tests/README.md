@@ -141,7 +141,7 @@ What runs where: the `tests` workflow (`.github/workflows/tests.yml`) runs `pyte
 push and pull request, and its `benchmarks` job installs the `benchmarks` extra and runs the comparisons with PyMoosh,
 pyElli (with lmfit), scattnlay, treams and pyGDM2 (`test_planar_codes.py`, `test_mie_codes.py`, `test_gdm_spheres.py`,
 `test_dispersion.py`, `test_ellipsometry.py`).
-Comparisons whose reference needs its own environment (smuthi, Meep, NGSolve, MNPBEM under Octave, tmmax) skip
+Comparisons whose reference needs its own environment (smuthi, Meep, NGSolve, MNPBEM and OpenSANS under Octave, tmmax) skip
 there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.md](https://github.com/multilayerapp/PyStratify/blob/main/benchmarks/README.md)).
 * `test_chiral_planar.py`: `solve_chiral_films` through `benchmarks/chiral_planar_checks.py`: κ = 0 against
   `planar.coh_tmm` (amplitudes and powers, beyond the critical angle, μ ≠ 1) and the incoherent window against
@@ -173,7 +173,8 @@ there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.m
 * `test_interfaces.py`: sheets, Feibelman surfaces, stored energy, level shifts and film Casimir–Polder potentials through
   `benchmarks/interface_checks.py`, and `Problem(sheets=…)`.
 * `test_nonlocal_*.py`: hydrodynamic metals against an extended-precision global matrix (`nonlocal_reference.py`), closed
-  forms and energy balance; `test_nonlocal_checks.py` against published results, through `benchmarks/nonlocal_checks.py`.
+  forms and energy balance; `test_nonlocal_checks.py` against published results, through `benchmarks/nonlocal_checks.py`;
+  `test_opensans_nonlocal.py` against OpenSANS (skipped without GNU Octave and a hand download of that code).
   The global-matrix tests of the cylinder are the slowest of the suite.
 * `test_problem_kappa.py`: `Problem.kappa` and circular plane waves through `solve_problem`: every route against a
   direct call of the solver it dispatches to (films, with and without an incoherent window; spheres; cylinders,

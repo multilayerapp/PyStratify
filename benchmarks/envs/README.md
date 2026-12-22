@@ -22,6 +22,8 @@ to its own checkout's `src/`, so in a worktree it tests the worktree; do the sam
 - **Create the missing ones:** `sh benchmarks/envs/setup.sh` (an existing environment is left alone). smuthi needs a
   Fortran compiler and an OpenMP C compiler (`gcc-16` from Homebrew; `SMUTHI_CC` names another); MNPBEM needs
   `brew install octave`, after which the script builds the toolbox into `~/.local/share/mnpbem` (`mnpbem_octave.py`).
+  OpenSANS runs under the same Octave, but its archive refuses scripts: download `OpenSANS.zip` by hand into
+  `~/.local/share/opensans` (`opensans_octave.py` checks it and builds the rest); without it that report and test skip.
 - **Run the study:** `python3 benchmarks/verify_all.py` (see its docstring); it never installs anything and stops a
   step whose environment is missing, naming this file.
 - **Refresh the pins** after deliberately upgrading a package: `<env>/bin/python -m pip freeze --exclude-editable`
