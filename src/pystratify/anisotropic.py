@@ -159,25 +159,27 @@ def _loss(M):
 
 # ---------------------------------------------------------------- one layer
 
-def _berreman(M, K):
-    """Delta of d Psi/dz = i k0 Delta Psi, Psi = (E_x, E_y, H_x, H_y), for in-plane wavenumber K (units of k0, along
-    x); ``M`` (..., 6, 6) and ``K`` (...) broadcast."""
-    K = np.asarray(K, complex)
-    shape = np.broadcast_shapes(M.shape[:-2], K.shape)
+def _berreman(M, K, Ky=0.0):
+    """(Delta, Z) of d Psi/dz = i k0 Delta Psi, Psi = (E_x, E_y, H_x, H_y), and (E_z, H_z) = Z Psi, for the in-plane
+    wavevector (K, Ky) in units of k0; ``M`` (..., 6, 6) and ``K``, ``Ky`` (...) broadcast."""
+    K, Ky = np.asarray(K, complex), np.asarray(Ky, complex)
+    shape = np.broadcast_shapes(M.shape[:-2], K.shape, Ky.shape)
     M = np.broadcast_to(M, shape + (6, 6))
     tangential = [0, 1, 3, 4]
     normal = [2, 5]
-    # D_z = -K H_y, B_z = K E_y: the normal fields in terms of the tangential ones
+    # D_z = -(K H_y - Ky H_x), B_z = K E_y - Ky E_x: the normal fields in terms of the tangential ones
     rows = -M[..., normal, :][..., tangential]
     rows[..., 0, 3] -= K
     rows[..., 1, 1] += K
+    rows[..., 0, 2] += Ky
+    rows[..., 1, 0] -= Ky
     Z = _inv2(M[..., normal, :][..., normal]) @ rows                                   # (E_z, H_z) = Z Psi
     DB = M[..., tangential, :][..., tangential] + M[..., tangential, :][..., normal] @ Z  # (D_x, D_y, B_x, B_y)
     out = np.empty(shape + (4, 4), complex)
     out[..., 0, :] = DB[..., 3, :] + K[..., None] * Z[..., 0, :]
-    out[..., 1, :] = -DB[..., 2, :]
+    out[..., 1, :] = -DB[..., 2, :] + Ky[..., None] * Z[..., 0, :]
     out[..., 2, :] = -DB[..., 1, :] + K[..., None] * Z[..., 1, :]
-    out[..., 3, :] = DB[..., 0, :]
+    out[..., 3, :] = DB[..., 0, :] + Ky[..., None] * Z[..., 1, :]
     return out, Z
 
 

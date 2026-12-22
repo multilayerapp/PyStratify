@@ -36,25 +36,10 @@ from .integration import integrate_batched
 __all__ = ["DipoleFilmRates", "AnisotropicFilmSource"]
 
 
-@dataclass(frozen=True)
-class DipoleFilmRates:
-    """Rates of every dipole at one point of a stack, as 6 x 6 Hermitian matrices over (p, m) (laboratory axes):
-    ``total``, ``upper`` and ``lower`` (escaping on the incident and the exit side), ``guided``, ``absorbed``.
+class DipoleRates:
+    """Evaluation of 6 x 6 rate matrices over (p, m) for one source; ``admittance`` is Y of the source layer."""
 
-    ``error``: the quadrature's estimate; ``balance_error``: total less all channels, NaN for a lossless stack, whose
-    guided power is that difference. ``converged`` covers both. ``admittance``: Y of the source layer."""
-
-    total: np.ndarray
-    upper: np.ndarray
-    lower: np.ndarray
-    guided: np.ndarray
-    absorbed: np.ndarray
-    error: float
-    balance_error: float
-    evaluations: int
-    azimuths: int
-    converged: bool
-    admittance: float
+    CHANNELS = ("total", "escape", "guided", "absorbed")
 
     def rate(self, moment=(0, 0, 0), magnetic=(0, 0, 0), channel="total"):
         """Rate of a dipole with these moments (complex, laboratory axes) through one channel, relative to the same
@@ -79,11 +64,36 @@ class DipoleFilmRates:
         return float(np.real(trace(0, 0) * np.vdot(p, p) + trace(1, 1) * np.vdot(m, m) + 2 * cross) / norm)
 
     def _matrix(self, channel):
-        if channel == "escape":
-            return self.upper + self.lower
-        if channel not in ("total", "upper", "lower", "guided", "absorbed"):
-            raise ValueError("channel must be total, escape, upper, lower, guided or absorbed")
+        if channel not in self.CHANNELS:
+            raise ValueError("channel must be one of " + ", ".join(self.CHANNELS))
         return getattr(self, channel)
+
+
+@dataclass(frozen=True)
+class DipoleFilmRates(DipoleRates):
+    """Rates of every dipole at one point of a stack, as 6 x 6 Hermitian matrices over (p, m) (laboratory axes):
+    ``total``, ``upper`` and ``lower`` (escaping on the incident and the exit side), ``guided``, ``absorbed``.
+
+    ``error``: the quadrature's estimate; ``balance_error``: total less all channels, NaN for a lossless stack, whose
+    guided power is that difference. ``converged`` covers both. ``admittance``: Y of the source layer."""
+
+    total: np.ndarray
+    upper: np.ndarray
+    lower: np.ndarray
+    guided: np.ndarray
+    absorbed: np.ndarray
+    error: float
+    balance_error: float
+    evaluations: int
+    azimuths: int
+    converged: bool
+    admittance: float
+
+    CHANNELS = ("total", "escape", "upper", "lower", "guided", "absorbed")
+
+    @property
+    def escape(self):
+        return self.upper + self.lower
 
 
 class _Half:

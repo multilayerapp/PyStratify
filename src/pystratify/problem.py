@@ -253,8 +253,9 @@ class Problem:
                     raise ValueError("the half-spaces of a film and the host of a cylinder or sphere must be achiral "
                                      "(kappa = 0)")
                 if isinstance(self.source, PointDipole):
-                    raise ValueError("point sources need achiral media: chiral layers take plane waves and focused "
-                                     "beams")
+                    layer = self.source.layer if self.geometry == "films" else int(np.searchsorted(dimensions, self.source.position))
+                    if layer is not None and 0 <= layer < len(n) and kappa[layer] != 0:
+                        raise ValueError("point sources need an achiral region of their own (kappa = 0 there)")
                 helicity = np.stack((n + kappa, n - kappa))
                 if np.any(helicity == 0) or np.any(helicity.imag < 0):
                     raise ValueError("each helicity must see a passive, nonzero index: Im(n +- kappa) >= 0")
@@ -309,8 +310,8 @@ class Problem:
         return np.asarray(given, complex), media
 
     def _check_media(self, media, count):
-        if self.geometry != "films":
-            raise ValueError("a Medium is a film's region here: cylinders and spheres take indices and kappa")
+        if self.geometry == "spheres" and not all(m.is_axial for m in media.values()):
+            raise ValueError("a sphere's Medium must be unchanged by rotations about the radius (its third axis)")
         if self.kappa is not None and np.any(np.asarray(self.kappa) != 0) or self.hydrodynamic is not None:
             raise ValueError("a problem takes Medium regions, kappa or hydrodynamic regions, not two of them: "
                              "Medium.isotropic(n, kappa=...) is a chiral Medium")

@@ -120,18 +120,19 @@ def solve_problem(problem, outputs=("rates",), *, theta=None, phi=0, points=None
     achiral result (``solution`` the achiral solver's; equal helicities) with these added; a chiral
     one, or any cylinder, has the chiral solver's ``solution``.
 
-    A film with :class:`~pystratify.Medium` regions returns the same powers, with ``solution`` an
-    :class:`~pystratify.AnisotropicFilmSolution`. For a point source, ``solution`` is its
-    :class:`~pystratify.DipoleFilmRates` (every orientation, and chiral sources), and ``parallel`` the mean over
-    the directions in the plane.
+    A problem with :class:`~pystratify.Medium` regions returns the same powers and the helicity pair, with
+    ``solution`` an :class:`~pystratify.AnisotropicFilmSolution`, :class:`~pystratify.AnisotropicCylinderSolution` or
+    :class:`~pystratify.AnisotropicSphereSolution`. For a point source beside Medium or chiral regions, ``solution``
+    is its :class:`~pystratify.DipoleFilmRates` or :class:`~pystratify.DipoleRadialRates` (every orientation, and
+    chiral sources), and a film's ``parallel`` is the mean over the directions in the plane.
     """
     geometry, source, n, d, wavelength = problem.geometry, problem.source, problem.n, problem.dimensions, problem.wavelength
     if getattr(problem, "hydrodynamic", None):
         return _solve_nonlocal(problem, outputs, theta=theta, phi=phi)
     if isinstance(source, FocusedBeam):
         return solve_focused(problem, outputs, points=points, reference=reference)
-    if isinstance(source, PlaneWave) and geometry == "films" and problem.media:
-        return _anisotropic_plane_wave(problem)
+    if isinstance(source, PlaneWave) and problem.media:
+        return _anisotropic_plane_wave(problem, theta)
     if isinstance(source, PlaneWave) and (problem.kappa is not None or source.polarization in _CIRCULAR):
         return _chiral_plane_wave(problem, theta)
     if isinstance(source, PlaneWave):
@@ -159,13 +160,13 @@ def solve_problem(problem, outputs=("rates",), *, theta=None, phi=0, points=None
         return result
     if not isinstance(source, PointDipole):
         raise ValueError("source must be PlaneWave or PointDipole")
+    if geometry == "films" and source.layer is None:
+        raise ValueError("planar source needs its region index")
+    if problem.media or problem.kappa is not None:
+        return _anisotropic_source(problem, outputs, theta, phi)
     model, upper, lower = None, None, None
     if geometry == "films":
         from .planar_emission import FilmSource
-        if source.layer is None:
-            raise ValueError("planar source needs its region index")
-        if problem.media:
-            return _anisotropic_source(problem, outputs, theta, phi)
         model = FilmSource(n, d, wavelength, source.layer, source.position, source.dipole_type)
         r = model.rates(problem.tolerance, problem.max_evaluations)
         total, escape, guided, absorbed = r.total, r.escape, r.guided, r.absorbed
@@ -248,13 +249,55 @@ def _film_powers(sol, polarization):
                                         reflection=float(sol.cd_reflection)))
 
 
+def _sphere_powers(sol, polarization):
+    """As :func:`_film_powers` for a sphere's solution: cross sections."""
+    from .farfield import helicity_cross_sections
+    h = helicity_cross_sections(sol)
+    values = dict(extinction=h.ext[0], scattering=h.sca[0], absorption=h.abs[0])
+    helicity = {name: {k: float(v[c]) for k, v in values.items()} for name, c in _CIRCULAR.items()}
+    return dict(solution=sol, helicity_cross_sections=h,
+                **{k: float(_pick(v, polarization)) for k, v in values.items()}, helicity=helicity,
+                circular_dichroism=dict(extinction=float(h.cd_ext[0]), scattering=float(h.cd_sca[0]),
+                                        absorption=float(h.cd_abs[0])))
+
+
+def _cylinder_powers(sol, polarization, theta):
+    """As :func:`_film_powers` for a cylinder's solution: cross widths, and the pattern at ``theta``."""
+    from .chiral_cylinder import INCIDENT, helicity_cross_widths
+    from .cylindrical import cross_widths, cylinder_pattern
+    h = helicity_cross_widths(sol)
+    helicity = dict(left=h["+"], right=h["-"])
+    widths = helicity[polarization] if polarization in _CIRCULAR else cross_widths(sol, polarization)
+    result = dict(solution=sol, **widths, helicity=helicity, circular_dichroism=h["circular_dichroism"])
+    if theta is not None:
+        incident = INCIDENT.get({"left": "helicity+", "right": "helicity-"}.get(polarization))
+        result["pattern"] = cylinder_pattern(sol, theta, polarization, incident=incident)
+    return result
+
+
+def _axial_wavenumber(problem, host):
+    angle = np.pi / 2 if problem.source.angle is None else problem.source.angle
+    return 2 * np.pi * host.real / problem.wavelength * np.cos(angle)
+
+
 def _regions(problem):
-    return [(problem.media or {}).get(j, v) for j, v in enumerate(problem.n)]
+    from .anisotropic import Medium
+    regions = [(problem.media or {}).get(j, v) for j, v in enumerate(problem.n)]
+    if problem.kappa is not None:
+        regions = [Medium.isotropic(n, kappa=k) if k != 0 else n for n, k in zip(regions, problem.kappa)]
+    return regions
 
 
-def _anisotropic_plane_wave(problem):
-    from .anisotropic import solve_anisotropic_films
+def _anisotropic_plane_wave(problem, theta=None):
+    from .anisotropic import _as_medium, solve_anisotropic_films
+    from .anisotropic_radial import solve_anisotropic_cylinder, solve_anisotropic_sphere
     source, media, d, window = problem.source, _regions(problem), problem.dimensions, None
+    if problem.geometry == "spheres":
+        return _sphere_powers(solve_anisotropic_sphere(d, media, problem.wavelength, l_max=problem.order), source.polarization)
+    if problem.geometry == "cylinders":
+        beta = _axial_wavenumber(problem, _as_medium(media[-1]).index)
+        sol = solve_anisotropic_cylinder(d, media, problem.wavelength, beta=beta, m_max=problem.order)
+        return _cylinder_powers(sol, source.polarization, theta)
     if problem.coherence is not None and "i" in problem.coherence[1:-1]:
         window = float(d[-2]), complex(media[-1].index if len(media) - 1 in problem.media else media[-1])
         media, d = media[:-1], np.concatenate((d[:-2], [np.inf]))
@@ -264,22 +307,37 @@ def _anisotropic_plane_wave(problem):
 
 
 def _anisotropic_source(problem, outputs, theta, phi):
-    from .anisotropic_emission import AnisotropicFilmSource
-    source = problem.source
-    model = AnisotropicFilmSource(_regions(problem), problem.dimensions, problem.wavelength, source.layer, source.position)
-    r = model.rates(problem.tolerance, problem.max_evaluations)
+    source, geometry, d, wavelength = problem.source, problem.geometry, problem.dimensions, problem.wavelength
+    if geometry == "films":
+        from .anisotropic_emission import AnisotropicFilmSource
+        model = AnisotropicFilmSource(_regions(problem), d, wavelength, source.layer, source.position)
+    else:
+        from . import radial_emission as r
+        kind = r.AnisotropicCylinderSource if geometry == "cylinders" else r.AnisotropicSphereSource
+        model = kind(d, _regions(problem), wavelength, source.position, problem.order)
+    r = model.rates(problem.tolerance) if geometry == "spheres" else model.rates(problem.tolerance, problem.max_evaluations)
     moments = [(e, np.zeros(3)) if source.dipole_type == "electric" else (np.zeros(3), e) for e in np.eye(3)]
 
-    def pair(channel):
-        x, y, z = (r.rate(*s, channel) for s in moments)
-        return np.array([z, (x + y) / 2])
-    result = rate_result(*(pair(c) for c in ("total", "escape", "guided", "absorbed")), "films", source.intrinsic_quantum_yield,
-                         converged=r.converged, integration_error=r.error, evaluations=r.evaluations,
-                         balance_error=r.balance_error, azimuths=r.azimuths)
-    result.update(solution=r, **{c: orientation_average(pair(c), "films") for c in ("upper", "lower")})
+    def oriented(x, y, z):
+        """The orientations of :func:`rate_result`; the pattern of a tangential dipole on a sphere is that of x."""
+        if geometry == "cylinders":
+            return np.stack((x, y, z), -1)
+        return np.stack((z, (x + y) / 2 if geometry == "films" else x), -1)
+
+    def channel(name):
+        return oriented(*(np.asarray(r.rate(*s, name)) for s in moments))
+    diagnostics = dict(converged=r.converged, integration_error=r.error, evaluations=r.evaluations, balance_error=r.balance_error)
+    diagnostics.update(dict(azimuths=r.azimuths) if geometry == "films" else dict(orders=r.orders))
+    result = rate_result(*(channel(c) for c in ("total", "escape", "guided", "absorbed")), geometry,
+                         source.intrinsic_quantum_yield, **diagnostics)
+    result["solution"] = r
+    if geometry == "films":
+        result.update({c: orientation_average(channel(c), geometry) for c in ("upper", "lower")})
     if "pattern" in outputs and theta is not None:
-        x, y, z = (model.pattern(theta, phi, *s).sum(-1) for s in moments)
-        result["pattern"] = orientation_average(np.stack((z, (x + y) / 2), -1), "films")
+        parts = [model.pattern(theta, phi, *s) for s in moments]
+        if geometry == "films":
+            parts = [p.sum(-1) for p in parts]
+        result["pattern"] = np.concatenate((oriented(*parts), (sum(parts) / 3)[..., None]), -1)
     return result
 
 
@@ -302,31 +360,15 @@ def _chiral_plane_wave(problem, theta=None):
         return _film_powers(solve_chiral_films(*stack, wavelength, angle, window=window), polarization)
     if geometry == "spheres":
         from .chiral import solve_chiral
-        from .farfield import cross_sections, helicity_cross_sections
+        from .farfield import cross_sections
         from .solver import solve
         sol = (solve(d, n, wavelength, l_max=problem.order) if problem.kappa is None
                else solve_chiral(d, n, kappa, wavelength, l_max=problem.order))
-        h = helicity_cross_sections(sol)
-        values = dict(extinction=h.ext[0], scattering=h.sca[0], absorption=h.abs[0])
-        helicity = {name: {k: float(v[c]) for k, v in values.items()} for name, c in _CIRCULAR.items()}
         achiral = {} if problem.kappa is not None else dict(cross_sections=cross_sections(sol))
-        return dict(solution=sol, **achiral, helicity_cross_sections=h,
-                    **{k: float(_pick(v, polarization)) for k, v in values.items()}, helicity=helicity,
-                    circular_dichroism=dict(extinction=float(h.cd_ext[0]), scattering=float(h.cd_sca[0]),
-                                            absorption=float(h.cd_abs[0])))
-    from .chiral_cylinder import INCIDENT, helicity_cross_widths, solve_chiral_cylinder
-    from .cylindrical import cross_widths, cylinder_pattern
-    angle = np.pi / 2 if source.angle is None else source.angle
-    sol = solve_chiral_cylinder(d, n, kappa, wavelength, beta=2 * np.pi * n[-1].real / wavelength * np.cos(angle),
-                                m_max=problem.order)
-    h = helicity_cross_widths(sol)
-    helicity = dict(left=h["+"], right=h["-"])
-    widths = helicity[polarization] if polarization in _CIRCULAR else cross_widths(sol, polarization)
-    result = dict(solution=sol, **widths, helicity=helicity, circular_dichroism=h["circular_dichroism"])
-    if theta is not None:
-        incident = INCIDENT.get({"left": "helicity+", "right": "helicity-"}.get(polarization))
-        result["pattern"] = cylinder_pattern(sol, theta, polarization, incident=incident)
-    return result
+        return dict(_sphere_powers(sol, polarization), **achiral)
+    from .chiral_cylinder import solve_chiral_cylinder
+    sol = solve_chiral_cylinder(d, n, kappa, wavelength, beta=_axial_wavenumber(problem, n[-1]), m_max=problem.order)
+    return _cylinder_powers(sol, polarization, theta)
 
 
 def _solve_nonlocal(problem, outputs=("rates",), *, theta=None, phi=0):

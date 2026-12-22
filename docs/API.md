@@ -163,6 +163,13 @@ yet; when they do, the shared form may live under `Problem`.
 | `AnisotropicFilmSolution` | class | returned by `solve_anisotropic_films`: `ChiralFilmSolution`'s matrices and powers, the absorption of each layer and the field at any depth |
 | `AnisotropicFilmSource` | class | a point dipole (electric, magnetic, chiral) in a stack of such media: `rates`, `pattern`; `benchmarks/anisotropic_emission_checks.py` |
 | `DipoleFilmRates` | class | returned by `AnisotropicFilmSource.rates`: every channel as a 6 × 6 matrix over (p, m); `rate` and `isotropic` evaluate a source |
+| `solve_anisotropic_sphere` | function | plane waves on a sphere whose layers are any media axial about the radius, tensors on (θ, φ, r); `benchmarks/anisotropic_radial_checks.py` |
+| `AnisotropicSphereSolution` | class | returned by `solve_anisotropic_sphere`: `ChiralSolution`'s T-matrix, which the cross-section and pattern functions take, `absorption_by_region`, `field` anywhere |
+| `solve_anisotropic_cylinder` | function | the same for concentric cylinders, normal and oblique incidence; any constant tensor on (ρ, φ, z) |
+| `AnisotropicCylinderSolution` | class | returned by `solve_anisotropic_cylinder`: `ChiralCylinderSolution`'s T-matrix, which `cross_widths` and `cylinder_pattern` take, `absorption_by_region`, `field` |
+| `AnisotropicSphereSource` | class | a point dipole (electric, magnetic, chiral) in or beside such a sphere: `rates`, `pattern` |
+| `AnisotropicCylinderSource` | class | the same for cylinders |
+| `DipoleRadialRates` | class | returned by their `rates`: as `DipoleFilmRates`, with `absorbed_by_region` |
 | `Hydrodynamic` | class | the hydrodynamic electron gas of one region (hard wall; Halevi's β(ω), GNOR diffusion); `Problem(hydrodynamic={region: …}, contact=…)` carries it |
 | `solve_nonlocal_film` | function | plane waves on a film stack with hydrodynamic layers |
 | `film_response` | function | its p response over in-plane wavenumbers, with the flux through every interface |
