@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.integrate import trapezoid
 from scipy.special import h1vp, hankel1, jv, jvp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -60,7 +61,7 @@ def cylinder_bessel_boundary():
             row(name, "|extinction - 0.129405795136107|", abs(result["extinction"] - .129405795136107), 2e-14),
             row(name, "|extinction - scattering| (lossless)", abs(result["extinction"] - result["scattering"]), 2e-14),
             row(name, "|integral of the pattern - scattering|",
-                abs(np.trapezoid(cylinder_pattern(s, phi), phi) - result["scattering"]), 1e-12)]
+                abs(trapezoid(cylinder_pattern(s, phi), phi) - result["scattering"]), 1e-12)]
 
 
 def homogeneous_point_source(geometry, dipole):
@@ -146,7 +147,7 @@ def oblique_cylinder_against_treams(radii, n, beta):
     phi = np.linspace(0, 2 * np.pi, 2001)
     return [row(name, "|extinction - treams|", abs(own["extinction"] - tm.xw_ext_avg), 1e-12),
             row(name, "|scattering - treams|", abs(own["scattering"] - tm.xw_sca_avg), 1e-12),
-            row(name, "|integral of the pattern - scattering|", abs(np.trapezoid(cylinder_pattern(sol, phi), phi) - own["scattering"]), 1e-12)]
+            row(name, "|integral of the pattern - scattering|", abs(trapezoid(cylinder_pattern(sol, phi), phi) - own["scattering"]), 1e-12)]
 
 
 def cylinder_homogeneous_fields(beta):
