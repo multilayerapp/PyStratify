@@ -15,10 +15,10 @@ once by benchmarks/envs/setup.sh; a step whose environment is missing is reporte
 4. **reports** (only with --reports) — each benchmark script's printed report into its benchmarks/<NAME>.md;
 5. **manifest** — python -m pystratify.docs build, then --check: docs/manifest.json carries the figures.
 
-Heavy jobs run one at a time with single-threaded BLAS (an 8 GB Mac). Each step's output goes to
-benchmarks/runs/<time>/<step>.log (git-ignored) and a summary to summary.md beside it; the exit status is 1 if any
-step failed. Afterwards `git diff --stat docs/figures` shows which figures moved: commit them with the change that
-moved them.
+Every step imports the engine of the checkout this script is in, so a worktree tests itself. Heavy jobs run one at a
+time with single-threaded BLAS (an 8 GB Mac). Each step's output goes to benchmarks/runs/<time>/<step>.log
+(git-ignored) and a summary to summary.md beside it; the exit status is 1 if any step failed. Afterwards
+`git diff --stat docs/figures` shows which figures moved: commit them with the change that moved them.
 """
 
 from __future__ import annotations
@@ -81,7 +81,9 @@ class Run:
         log = self.folder / f"{name.replace('/', '_').replace(' ', '_')}.log"
         print(f"{name} [{env}] ...", end=" ", flush=True)
         start = time.time()
-        env_vars = {**os.environ, **ONE_THREAD, "PYTHONUNBUFFERED": "1", **(extra_env or {})}
+        # the engine beside this script, whichever checkout the environment's editable install points at
+        env_vars = {**os.environ, **ONE_THREAD, "PYTHONUNBUFFERED": "1", "PYTHONPATH": str(ROOT / "src"),
+                    **(extra_env or {})}
         result = subprocess.run([str(python(env)), *argv], cwd=cwd, env=env_vars, capture_output=True, text=True)
         seconds = time.time() - start
         log.write_text(f"$ {python(env)} {' '.join(argv)}\n\n--- stdout\n{result.stdout}\n--- stderr\n{result.stderr}")

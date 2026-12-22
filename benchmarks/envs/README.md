@@ -14,7 +14,8 @@ JAX. Five environments hold them; they are made **once** and then only used:
 
 They live in `~/.multilayer/bench/<name>` (`PYSTRATIFY_BENCH_HOME` moves them), outside the repository and out of
 temporary folders. Each has PyStratify installed **editable** from this checkout, so a change to `src/` is seen
-everywhere at once, with nothing reinstalled.
+everywhere at once, with nothing reinstalled. (`verify_all.py` sets `PYTHONPATH`
+to its own checkout's `src/`, so in a worktree it tests the worktree; do the same when running a script by hand there.)
 
 - **Pinned versions:** `<name>.txt` (`pip freeze` of a venv), `<name>.conda.txt` (`conda list --explicit`, osx-arm64)
   and `<name>.pip.txt` (the pip packages inside a conda env).
