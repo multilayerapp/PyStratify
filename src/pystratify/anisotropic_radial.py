@@ -18,11 +18,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .anisotropic import _as_medium, _gram
+from .anisotropic import _as_medium, _energy_weight, _gram, _panels
 from .chiral import HELICITY_TO_TMTE, _TMTE_TO_HELICITY
 from .chiral_cylinder import _AXIAL_TO_HELICITY, HELICITY_TO_AXIAL, _incident
 from .convergence import truncation_order
-from .radial import Body, Channels
+from .interfaces import insert_sheets
+from .radial import _TURN, Body, Channels
 
 __all__ = ["AnisotropicSphereSolution", "AnisotropicCylinderSolution", "solve_anisotropic_sphere", "solve_anisotropic_cylinder"]
 
@@ -53,20 +54,42 @@ class _Radial:
     def _b(self):
         return self._body.descend(self._body.b_host(self._columns_t))
 
-    def _absorbed(self, columns):
-        """|b|^2 - |a|^2 lost in each region (regions, C) for host columns (C, 2)."""
+    def _absorbed(self, columns, sheets):
+        """|b|^2 - |a|^2 lost in each region, or each sheet, (count, C) for host columns (C, 2)."""
         flux = []
         for G, b in zip(self._body.inner, self._b):
             v = b @ columns[..., None]
             flux.append(np.real(_gram(v) - _gram(G @ v))[..., 0, 0])
-        return np.diff(np.stack([np.zeros_like(flux[0]), *flux]), axis=0)
+        lost = np.diff(np.stack([np.zeros_like(flux[0]), *flux]), axis=0)
+        return np.delete(lost, self._regions[:-1], 0) if sheets else lost[self._regions[:-1]]
+
+    def _stored(self, columns, prefactors):
+        """Integral of F^H G F over the scaled fields in x, (regions, C), for host columns (C, 2)."""
+        body, waves, out = self._body, self._b, []
+        for region, j in enumerate(self._regions[:-1]):
+            low, high, medium = body.x[j - 1] if j else 0.0, body.x[j], self.media[region]
+            G = _energy_weight(medium, (prefactors or {}).get(region))
+            G = _TURN @ G @ _TURN.T if body.ch.geometry == "cylinders" else G
+            index = np.sqrt(np.linalg.norm(medium.eps, 2) * np.linalg.norm(medium.mu, 2))
+            # 16 nodes a panel; the highest orders of a core rise as x^(2 l)
+            size = 2 * (high - low) * index + np.max(np.abs(body.ch.orders)) * (1.0 if j == 0 else np.log(high / low))
+            total = 0.0
+            nodes, weights = _panels(low, high, size)
+            if j == 0 and body.columns[0] is None:              # fractional powers of x at the centre of a crystal
+                s = nodes / high
+                nodes, weights = high * s**4, weights * 4 * s**3
+            for x, w in zip(nodes, weights):
+                F = body.inside(j, x, waves[j] @ columns[..., None])
+                total = total + w * np.real(np.conj(np.swapaxes(F, -1, -2)) @ G @ F)[..., 0, 0]
+            out.append(total)
+        return np.stack(out)
 
     def _tangential(self, rho, columns):
         """Unscaled local fields (C, 6) at radius rho, scattered part only in the host, for host columns (C, 2)."""
         k0, body = 2 * np.pi / self.wavelength_scalar, self._body
         x = k0 * rho
-        j = int(np.searchsorted(self.radii, rho))
-        if j < self.radii.size:
+        j = int(np.searchsorted(body.x, x))
+        if j < body.x.size:
             out = body.inside(j, x, self._b[j] @ columns[..., None])
         else:
             _, H, _, lh = body.columns[-1].at(x)
@@ -88,6 +111,7 @@ class AnisotropicSphereSolution(_Radial):
     orders: np.ndarray
     t_helicity: np.ndarray
     _body: Body
+    _regions: list
 
     @property
     def wavelength_scalar(self):
@@ -113,13 +137,27 @@ class AnisotropicSphereSolution(_Radial):
     def _columns_t(self):
         return self.t_helicity[0]
 
-    def absorption_by_region(self):
-        """Absorption cross sections (regions, 2) of the core and every shell for incident helicity +1 and -1."""
+    def absorption_by_region(self, sheets=False):
+        """Absorption cross sections (regions, 2) of the core and every shell, or of every sheet, for incident
+        helicity +1 and -1."""
         host = self.media[-1]
         k = 2 * np.pi * host.index.real / self.wavelength_scalar
         weight = np.pi * (2 * self.orders + 1) / k**2 * (host.index * host.mu[0, 0]).real
         ones = np.ones(self.orders.size)
-        return np.stack([self._absorbed(ones[:, None] * v) @ weight for v in np.eye(2)], -1)
+        return np.stack([self._absorbed(ones[:, None] * v, sheets) @ weight for v in np.eye(2)], -1)
+
+    def energy_by_region(self, prefactors=None):
+        """Energy (regions, 2) stored in the core and every shell for incident helicity +1 and -1, over that of the
+        incident wave in the same volume of host: :func:`~pystratify.shell_energy`'s ``total`` for any media.
+
+        The density is (E^* . D + H^* . B)/2 with the Hermitian part of the tensors, right for media without dispersion;
+        ``prefactors`` {region: (G_e, G_m)} replaces it by (G_e |E|^2 + G_m |H|^2)/2
+        (:func:`~pystratify.electric_prefactor` for a metal), region 0 the core."""
+        k0, host = 2 * np.pi / self.wavelength_scalar, self.media[-1]
+        volume = np.diff(np.r_[0, self.radii**3]) / 3 * k0**3
+        ones = np.ones(self.orders.size)
+        stored = np.stack([self._stored(ones[:, None] * v, prefactors) @ (2 * self.orders + 1.0) for v in np.eye(2)], -1)
+        return stored / volume[:, None] / (4 * host.eps[0, 0].real)
 
     def field(self, points, jones=(1.0, 0.0)):
         """Total (E, H) at ``points`` (..., 3), Cartesian, for the incident wave (jones_x, jones_y, 0) exp(ikz)."""
@@ -174,6 +212,7 @@ class AnisotropicCylinderSolution(_Radial):
     t: np.ndarray
     _columns_t: np.ndarray
     _body: Body
+    _regions: list
 
     @property
     def wavelength_scalar(self):
@@ -194,11 +233,19 @@ class AnisotropicCylinderSolution(_Radial):
     def _host_columns(self, incident):
         return np.linalg.solve(self._body.columns[-1].mix(0), (_incident(incident) / _basis(self.media[-1]))[:, None])[..., 0]
 
-    def absorption_by_region(self, incident="axial-electric"):
-        """Absorption widths (regions,) of the core and every shell for an incident wave as ``field`` takes it."""
+    def absorption_by_region(self, incident="axial-electric", sheets=False):
+        """Absorption widths (regions,) of the core and every shell, or of every sheet, for an incident wave as
+        ``field`` takes it."""
         k = 2 * np.pi * self.media[-1].index.real / self.wavelength
         y = (self.media[-1].index / self.media[-1].mu[0, 0]).real
-        return np.sum(self._absorbed(self._host_columns(incident)), -1) * np.pi / (k / self.media[-1].index.real) / y
+        return np.sum(self._absorbed(self._host_columns(incident), sheets), -1) * np.pi / (k / self.media[-1].index.real) / y
+
+    def energy_by_region(self, incident="axial-electric", prefactors=None):
+        """Energy (regions,) stored in the core and every shell over that of the incident wave in the same volume of
+        host; ``prefactors`` as in :meth:`AnisotropicSphereSolution.energy_by_region`."""
+        k0, host = 2 * np.pi / self.wavelength, self.media[-1]
+        area = np.diff(np.r_[0, self.radii**2]) / 2 * k0**2
+        return np.sum(self._stored(self._host_columns(incident), prefactors), -1) / area / (2 * host.eps[0, 0].real)
 
     def field(self, points, incident="axial-electric"):
         """Total (E, H), Cartesian, at ``points`` (..., 3); ``incident`` as in ``ChiralCylinderSolution.field``."""
@@ -213,7 +260,7 @@ class AnisotropicCylinderSolution(_Radial):
             if radius > self.radii[-1]:
                 J, _, lj, _ = self._body.columns[-1].at(2 * np.pi / self.wavelength * radius)
                 x = 2 * np.pi / self.wavelength * radius
-                wave = self._body.complete(self.radii.size, x, (J * np.exp(lj)[:, None, :]) @ columns[..., None])
+                wave = self._body.complete(self._body.x.size, x, (J * np.exp(lj)[:, None, :]) @ columns[..., None])
                 F = F + wave[..., 0] / np.sqrt(x)
             phase = 1j ** self.orders * np.exp(1j * np.outer(phi[at], self.orders) + 1j * self.beta * flat[at, 2:3])
             local = phase @ F
@@ -231,25 +278,28 @@ def _basis(host):
     return np.array([host.index, 1j * host.mu[0, 0]])
 
 
-def solve_anisotropic_sphere(radii, media, wavelength, *, l_max=None):
+def solve_anisotropic_sphere(radii, media, wavelength, *, l_max=None, sheets=None):
     """Solve a sphere of general media at one wavelength.
 
     ``radii``: outer radii of the core and shells; ``media``: a :class:`~pystratify.Medium` or an index per region, host
-    last, their third axis the radius (see the module). ``l_max``: as :func:`~pystratify.solve`."""
+    last, their third axis the radius (see the module). ``l_max`` and ``sheets`` (2D materials, Feibelman surfaces): as
+    :func:`~pystratify.solve`."""
     radii, media = _checked(radii, media, wavelength, "spheres")
     l_max = truncation_order(radii[-1], media[-1].index, wavelength) if l_max is None else int(l_max)
     if l_max < 1:
         raise ValueError("l_max must be >= 1")
     channels = Channels("spheres", np.arange(1, l_max + 1))
-    body = Body(media, 2 * np.pi / wavelength * radii, channels)
-    return AnisotropicSphereSolution(radii, tuple(media), np.array([float(wavelength)]), channels.orders, body.t_columns()[None], body)
+    layers, x, regions = insert_sheets(media, radii, sheets, 2 * np.pi / wavelength, True)
+    body = Body(layers, 2 * np.pi / wavelength * x, channels)
+    return AnisotropicSphereSolution(radii, tuple(media), np.array([float(wavelength)]), channels.orders, body.t_columns()[None], body,
+                                     regions)
 
 
-def solve_anisotropic_cylinder(radii, media, wavelength, *, beta=0.0, m_max=None):
+def solve_anisotropic_cylinder(radii, media, wavelength, *, beta=0.0, m_max=None, sheets=None):
     """Solve concentric cylinders of general media at one wavelength and axial wavenumber ``beta``.
 
     ``media``: a :class:`~pystratify.Medium` or an index per region, host last, on (rho, phi, z). ``m_max``: orders
-    -m_max..m_max, by default from the largest index."""
+    -m_max..m_max, by default from the largest index. ``sheets``: as :func:`~pystratify.solve`."""
     radii, media = _checked(radii, media, wavelength, "cylinders")
     k0 = 2 * np.pi / wavelength
     host = media[-1].index.real * k0
@@ -261,9 +311,10 @@ def solve_anisotropic_cylinder(radii, media, wavelength, *, beta=0.0, m_max=None
     if int(m_max) != m_max or not 1 <= m_max <= 1500:
         raise ValueError("m_max must be an integer in 1..1500")
     channels = Channels("cylinders", np.arange(-int(m_max), int(m_max) + 1), complex(beta) / k0)
-    body = Body(media, k0 * radii, channels)
+    layers, x, regions = insert_sheets(media, radii, sheets, k0, True)
+    body = Body(layers, k0 * x, channels)
     T, host = body.t_columns(), body.columns[-1]
     D = _basis(media[-1])
     axial = host.mix(1) @ T @ np.linalg.inv(host.mix(0))
     return AnisotropicCylinderSolution(radii, tuple(media), float(wavelength), complex(beta), channels.orders,
-                                       D[:, None] * axial / D, T, body)
+                                       D[:, None] * axial / D, T, body, regions)

@@ -30,6 +30,7 @@ from .chiral_planar import _inv2, _star
 from .cylindrical import outgoing_root
 from .riccati import log_riccati
 from .solver import _side
+from .interfaces import Interface
 from .special import cylinder_logs, cylinder_pair
 
 _ORDER = 14                 # Taylor terms per step
@@ -361,7 +362,8 @@ class Body:
     def __init__(self, media, x, channels, march=False):
         self.media, self.x, self.ch = media, np.asarray(x, float), channels
         ch, N, self.march = channels, len(self.x), march
-        self.columns = [Columns(ch, m) if has_columns(ch.geometry, m) and (not march or j == N) else None for j, m in enumerate(media)]
+        self.columns = [Columns(ch, m) if not isinstance(m, Interface) and has_columns(ch.geometry, m) and (not march or j == N) else None
+                        for j, m in enumerate(media)]
         self.shells = [None] + [self._layer(j, self.x[j - 1], self.x[j]) for j in range(1, N)]   # [j]: region j
         G = self._core(self.x[0])
         self.inner = [G]
@@ -416,6 +418,11 @@ class Body:
         return out
 
     def _layer(self, j, low, high):
+        if isinstance(self.media[j], Interface):
+            eye = np.eye(4, dtype=complex)
+            psi = self.ch.fields(eye[:2], eye[2:], low)
+            jump = self.media[j].jump(self.ch.K1 / low, self.ch.K2)
+            return _from_columns(self.ch.waves(psi, low), self.ch.waves(jump @ psi, low))
         return self._either(j, lambda c: _bessel_layer(self.ch, c, low, high),
                             lambda ch: _march(ch, self.media[j], low * np.ones(ch.orders.size), high * np.ones(ch.orders.size)))
 

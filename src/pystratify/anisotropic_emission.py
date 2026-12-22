@@ -32,6 +32,7 @@ from .anisotropic import _as_medium, _isotropic_modes, _loss, _Stack, _rotation,
 from .chiral_planar import _inv2
 from .cylindrical import outgoing_root
 from .integration import integrate_batched
+from .interfaces import Interface, insert_sheets
 
 __all__ = ["DipoleFilmRates", "AnisotropicFilmSource"]
 
@@ -39,11 +40,12 @@ __all__ = ["DipoleFilmRates", "AnisotropicFilmSource"]
 class DipoleRates:
     """Evaluation of 6 x 6 rate matrices over (p, m) for one source; ``admittance`` is Y of the source layer."""
 
-    CHANNELS = ("total", "escape", "guided", "absorbed")
+    CHANNELS = ("total", "escape", "guided", "absorbed", "shift")
 
     def rate(self, moment=(0, 0, 0), magnetic=(0, 0, 0), channel="total"):
         """Rate of a dipole with these moments (complex, laboratory axes) through one channel, relative to the same
-        source in the infinite source medium."""
+        source in the infinite source medium; ``"shift"``: the shift of its frequency by the reflected field, in units
+        of that rate (:func:`~pystratify.decay_rates`' ``shift``)."""
         s = np.concatenate([np.asarray(moment, complex), np.asarray(magnetic, complex)])
         norm = np.sum(np.abs(s[:3]) ** 2) + self.admittance**2 * np.sum(np.abs(s[3:]) ** 2)
         if s.shape != (6,) or not norm > 0:
@@ -82,6 +84,7 @@ class DipoleFilmRates(DipoleRates):
     lower: np.ndarray
     guided: np.ndarray
     absorbed: np.ndarray
+    shift: np.ndarray
     error: float
     balance_error: float
     evaluations: int
@@ -89,7 +92,7 @@ class DipoleFilmRates(DipoleRates):
     converged: bool
     admittance: float
 
-    CHANNELS = ("total", "escape", "upper", "lower", "guided", "absorbed")
+    CHANNELS = ("total", "escape", "upper", "lower", "guided", "absorbed", "shift")
 
     @property
     def escape(self):
@@ -102,7 +105,7 @@ class _Half:
     def __init__(self, media, thickness, gap, k0, flipped):
         turn = np.diag([1.0, -1.0, -1.0]) if flipped else np.eye(3)             # about x: K keeps its direction
         self.media = [m.rotated(turn) for m in media[:-1]]
-        self.depths = [k0 * float(d) for d in thickness]
+        self.depths = [k0 * float(d) for d in thickness]                        # 0 at a sheet
         self.exit = media[-1] if media else None
         self.gap, self.flipped = k0 * gap, flipped
 
@@ -110,6 +113,9 @@ class _Half:
         """Per layer (P, 6, 6): the media in the frame of each azimuth phi (P,) of the wavevector."""
         out = []
         for m in self.media:
+            if isinstance(m, Interface):
+                out.append(m)
+                continue
             rows = [m.rotated(_rotation(2, p if self.flipped else -p)).tensor for p in phi]
             out.append(np.stack(rows))
         return out
@@ -121,9 +127,9 @@ class AnisotropicFilmSource:
     ``media`` (one :class:`~pystratify.Medium` or index per region), ``thickness`` (infinite half-spaces first and
     last), ``wavelength``, ``layer`` (the source's region) and ``depth`` as in
     :class:`~pystratify.planar_emission.FilmSource`: below the top of a finite layer, negative in the incident
-    half-space, positive in the exit one."""
+    half-space, positive in the exit one. ``sheets`` as in :func:`~pystratify.solve_anisotropic_films`."""
 
-    def __init__(self, media, thickness, wavelength, layer, depth):
+    def __init__(self, media, thickness, wavelength, layer, depth, sheets=None):
         media = [_as_medium(m) for m in media]
         d = np.asarray(thickness, float)
         N = len(media)
@@ -150,7 +156,12 @@ class AnisotropicFilmSource:
         if self.lossless and any(np.linalg.eigvalsh(M)[0] <= 0 for M in finite):
             raise ValueError("a lossless medium with a negative permittivity or permeability has undamped surface modes: "
                              "give it a small loss")
+        media, d, regions = insert_sheets(media, d, sheets, 2 * np.pi / float(wavelength))
+        N, layer = len(media), regions[layer]
+        responses = [m for m in media if isinstance(m, Interface)]
+        self.lossless = not any([m.check_source() for m in responses]) and self.lossless
         self.media, self.thickness, self.wavelength, self.layer, self.depth = media, d, float(wavelength), layer, float(depth)
+        self.plasmons = [k for m in responses if (k := m.plasmon())]
         self.axial = all(m.is_axial for m in media[1:-1])
         self.ns, self.mus = float(media[layer].index.real), float(media[layer].mu[0, 0].real)
         self.Y = self.ns / self.mus
@@ -165,7 +176,7 @@ class AnisotropicFilmSource:
         self.halves = (_Half(above, d_above, gaps[0], k0, True), _Half(below, d[layer + 1:-1], gaps[1], k0, False))
         bound = lambda M: np.sqrt(np.linalg.norm(M[:3, :3], 2) * np.linalg.norm(M[3:, 3:], 2)) + max(         # noqa: E731
             np.linalg.norm(M[:3, 3:], 2), np.linalg.norm(M[3:, :3], 2))
-        self.slowest = max(bound(m.tensor) for m in media) / self.ns
+        self.slowest = max(bound(m.tensor) for m in media if not isinstance(m, Interface)) / self.ns
         self.u_max = max(2.0, 1.5 * self.slowest) + 18 / (k0 * self.ns * min(gaps))
 
     # ------------------------------------------------------------ spectrum
@@ -175,8 +186,9 @@ class AnisotropicFilmSource:
         K = self.ns * u
         n = np.asarray(half.exit.index)
         leaving, _ = _isotropic_modes(n, half.exit.mu[0, 0], K)
-        shape = np.broadcast_shapes(K.shape, (1, tensors[0].shape[0]) if tensors else K.shape)
-        stack = _Stack([t[None] for t in tensors], half.depths, np.broadcast_to(leaving, shape + (4, 2)), np.broadcast_to(K, shape))
+        tensors = [t if isinstance(t, Interface) else t[None] for t in tensors]
+        shape = np.broadcast_shapes(K.shape, *(t.shape[:2] for t in tensors if not isinstance(t, Interface)))
+        stack = _Stack(tensors, half.depths, np.broadcast_to(leaving, shape + (4, 2)), np.broadcast_to(K, shape))
         forward, backward = _isotropic_modes(self.ns, self.mus, K)
         r, a = stack.enter(forward, backward)
         phase = np.exp(1j * self.ns * v * half.gap)[..., None, None]
@@ -237,7 +249,7 @@ class AnisotropicFilmSource:
         turns = np.stack([np.kron(np.eye(2), _rotation(2, -p)) for p in phi])
         exits = [self.media[j].index.real / self.ns for j in (0, -1)]
         breaks = [0.0, 1.0, *exits]
-        breaks += [np.real(m.index) / self.ns for m in self.media[1:-1] if m.is_isotropic]
+        breaks += [np.real(m.index) / self.ns for m in self.media[1:-1] if m.is_isotropic] + [k / self.ns for k in self.plasmons]
         channels = integrate_batched(lambda u: self._channels(u, tensors, turns),
                                      [b for b in breaks if 0 <= b <= (max(1.0, *exits) if self.lossless else self.u_max)]
                                      + ([] if self.lossless else [self.u_max]), tolerance, budget)
@@ -274,6 +286,7 @@ class AnisotropicFilmSource:
             value, error, evaluations, count, step = finer, max(error, more), evaluations + n, 2 * count, step / 2
             settled = azimuthal <= tolerance / 4 * max(1.0, float(np.max(np.abs(value))))
         hermitian = (value + np.conj(np.swapaxes(value, -1, -2))) / 2
+        reactive = (value[0] - np.conj(value[0].T)) / 2j
         total = np.diag(np.r_[np.ones(3), np.full(3, self.Y**2)]) + hermitian[0]
         upper, lower, absorbed = hermitian[1:]
         rest = total - upper - lower - absorbed
@@ -286,7 +299,7 @@ class AnisotropicFilmSource:
             guided, balance = np.zeros((6, 6), complex), float(np.max(np.abs(rest) / scale))
             sound = balance <= tolerance * size
         error = error + azimuthal
-        return DipoleFilmRates(total, upper, lower, guided, absorbed, error, balance, evaluations, count,
+        return DipoleFilmRates(total, upper, lower, guided, absorbed, reactive / 2, error, balance, evaluations, count,
                                bool(settled and sound and error <= tolerance * max(1.0, float(np.max(np.abs(total))))), self.Y)
 
     def pattern(self, theta, phi=0.0, moment=(0, 0, 0), magnetic=(0, 0, 0)):

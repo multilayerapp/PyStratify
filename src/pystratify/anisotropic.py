@@ -37,6 +37,8 @@ import numpy as np
 
 from .chiral_planar import ChiralFilmSolution, _inv2, _star, _window_reflections
 from .cylindrical import outgoing_root
+from .energy import gauss_legendre
+from .interfaces import Interface, insert_sheets
 
 __all__ = ["Medium", "AnisotropicFilmSolution", "solve_anisotropic_films"]
 
@@ -265,13 +267,20 @@ def _outgoing_modes(delta):
 class _Stack:
     """A stack for a batch of in-plane wavenumbers K (units of k0): reflections looking down at every interface.
 
-    ``tensors``: one (..., 6, 6) per finite layer; ``depths``: k0 d per finite layer; ``exit_fields``: tangential
+    ``tensors``: one (..., 6, 6) or :class:`~pystratify.interfaces.Interface` per finite layer; ``depths``: k0 d per finite layer; ``exit_fields``: tangential
     fields (..., 4, 2) of the two outgoing waves of the exit medium."""
 
     def __init__(self, tensors, depths, exit_fields, K):
         self.K, self.g = np.asarray(K, complex), _gauge(K)
         self.generators, self.normal, self.slabs = [], [], []
         for M, depth in zip(tensors, depths):
+            if isinstance(M, Interface):
+                eye = np.eye(4, dtype=complex)
+                psi = M.jump(self.K, 0.0) @ _to_fields(eye[:2], eye[2:], self.g)
+                self.generators.append(None)
+                self.normal.append(None)
+                self.slabs.append(_scattering(np.concatenate(_to_waves(psi, self.g), -2)))
+                continue
             delta, Z = _berreman(M, self.K)
             X = _generator(delta, self.g)
             self.generators.append(X)
@@ -316,6 +325,25 @@ class _Stack:
         return _complete(psi, self.normal[j])
 
 
+def _panels(low, high, size):
+    """Gauss-Legendre nodes and weights on (low, high) for fields that change by a factor exp(size) across it."""
+    count = max(1, int(np.ceil(size / 3)))
+    t, w = gauss_legendre(16)
+    edges = np.linspace(low, high, count + 1)
+    half = (high - low) / (2 * count)
+    return ((edges[:-1] + half)[:, None] + half * t).ravel(), np.tile(half * w, count)
+
+
+def _energy_weight(medium, prefactors):
+    """G (..., 6, 6) of the energy density F^H G F / 2, F = (E, H): the Hermitian part of the medium's tensor, or
+    ``prefactors`` = (G_e, G_m)."""
+    if prefactors is None:
+        M = medium.tensor
+        return (M + np.conj(np.swapaxes(M, -1, -2))) / 2
+    g_e, g_m = (np.asarray(g, float)[..., None] * np.ones(3) for g in prefactors)
+    return np.concatenate([g_e, g_m], -1)[..., None] * np.eye(6)
+
+
 def _gram(a):
     return np.conj(np.swapaxes(a, -1, -2)) @ a
 
@@ -340,18 +368,45 @@ class AnisotropicFilmSolution(ChiralFilmSolution):
     Leading axes (W, A) as there. ``t`` and ``t_ps`` are NaN when the exit medium is anisotropic, which has no
     (p, s) waves; the transmitted power is defined all the same. ``absorption_kernel`` (..., layers, 2, 2): the
     power each finite layer absorbs, as a Hermitian form of the incident (p, s) Jones vector, like
-    ``reflectance_kernel``; None with a window."""
+    ``reflectance_kernel``; None with a window. ``sheet_absorption_kernel``: the same for the sheets, in the order of
+    their interfaces."""
 
     azimuth: float
     absorption_kernel: np.ndarray | None
+    sheet_absorption_kernel: np.ndarray | None
+    _layers: list
     _state: tuple
 
-    def absorption(self, jones):
-        """Power absorbed in every finite layer (last axis) for an incident (p, s) Jones vector."""
-        if self.absorption_kernel is None:
+    def absorption(self, jones, sheets=False):
+        """Power absorbed in every finite layer (last axis), or in every sheet, for an incident (p, s) Jones vector."""
+        kernel = self.sheet_absorption_kernel if sheets else self.absorption_kernel
+        if kernel is None:
             raise ValueError("the absorption of each layer needs a coherent stack")
         j = np.asarray(jones, complex)
-        return np.einsum("i,...ij,j->...", j.conj(), self.absorption_kernel, j).real / np.sum(np.abs(j) ** 2)
+        return np.einsum("i,...ij,j->...", j.conj(), kernel, j).real / np.sum(np.abs(j) ** 2)
+
+    def energy_by_region(self, jones, prefactors=None):
+        """Energy stored in every finite layer (last axis) over that of the incident wave in the same volume of the
+        incident medium, for an incident (p, s) Jones vector: :func:`~pystratify.shell_energy`'s ``total``.
+
+        The density is (E^* . D + H^* . B)/2 with the Hermitian part of the tensors, right for media without dispersion;
+        ``prefactors`` {region: (G_e, G_m)} replaces it by (G_e |E|^2 + G_m |H|^2)/2, scalars or one per wavelength
+        (:func:`~pystratify.electric_prefactor` for a metal). Region 0 is the incident half-space."""
+        stack, thickness, waves, _, k0, n0, _, shape, coherent = self._state
+        if not coherent:
+            raise ValueError("fields need a coherent stack")
+        j, out = np.asarray(jones, complex)[:, None], []
+        turn = np.kron(np.eye(2), _rotation(2, self.azimuth))
+        for region, (layer, medium) in enumerate(self._layers, start=1):
+            G = turn.T @ _energy_weight(medium, (prefactors or {}).get(region)) @ turn
+            G = G[:, None] if G.ndim == 3 else G
+            size = float(np.max(np.sum(np.abs(stack.generators[layer] * stack.depths[layer]), -1)))
+            total = 0.0
+            for s, w in zip(*_panels(0.0, 1.0, size)):
+                F = stack.inside(layer, waves[layer], s) @ j
+                total = total + w * np.real(np.conj(np.swapaxes(F, -1, -2)) @ G @ F)[..., 0, 0]
+            out.append(total / (2 * n0**2 * np.sum(np.abs(j) ** 2)))
+        return shape(np.stack(out, -1)) if out else np.zeros(np.shape(self.wavelength) + np.shape(self.angle) + (0,))
 
     def field(self, depth, jones):
         """(E, H) at ``depth`` below the first interface (negative: in the incident medium), at x = y = 0, for an
@@ -384,7 +439,7 @@ class AnisotropicFilmSolution(ChiralFilmSolution):
         return out[..., :3] @ turn.T, out[..., 3:] @ turn.T
 
 
-def solve_anisotropic_films(media, thickness, wavelength, angle=0.0, azimuth=0.0, *, window=None):
+def solve_anisotropic_films(media, thickness, wavelength, angle=0.0, azimuth=0.0, *, sheets=None, window=None):
     """Plane-wave response of a planar stack of general media.
 
     ``media``: one :class:`Medium`, or a refractive index (scalar or (W,)), per region, incident half-space first
@@ -392,6 +447,9 @@ def solve_anisotropic_films(media, thickness, wavelength, angle=0.0, azimuth=0.0
     ``thickness``: (N,), inf for the half-spaces, in the unit of ``wavelength`` (vacuum; scalar or (W,)).
     ``angle``: angle of incidence in radians, scalar or (A,). ``azimuth``: the direction of the plane of incidence,
     radians from the laboratory x axis towards y, in which the media are given; (p, s) refer to that plane.
+
+    ``sheets``: 2D materials and Feibelman surfaces, {interface: :class:`~pystratify.Sheet`, a conductivity or
+    :class:`~pystratify.Feibelman`}, interface 0 the first one met; "inner" is the side of incidence.
 
     ``window=(d_w, n_exit)``: as in :func:`~pystratify.solve_chiral_films`, the last region is a thick isotropic
     layer of thickness d_w crossed incoherently (polarization kept), with a medium of index ``n_exit`` behind it.
@@ -416,12 +474,13 @@ def solve_anisotropic_films(media, thickness, wavelength, angle=0.0, azimuth=0.0
     if not media[0].is_isotropic or np.any(media[0].index.imag != 0) or np.any(media[0].mu != np.eye(3)):
         raise ValueError("the incident medium must be isotropic, lossless and non-magnetic")
 
+    media, d, regions = insert_sheets(media, d, sheets, 2 * np.pi / lam)
     column = lambda v: np.broadcast_to(np.atleast_1d(v), (W,))[:, None]                # noqa: E731
     k0 = (2 * np.pi / lam)[:, None]
     n0 = column(media[0].index).real
     K = n0 * np.sin(th)[None, :]                                                       # (W, A)
     turn = _rotation(2, -float(azimuth))
-    tensors = [np.broadcast_to(m.rotated(turn).tensor, (W, 6, 6))[:, None] for m in media]
+    tensors = [m if isinstance(m, Interface) else np.broadcast_to(m.rotated(turn).tensor, (W, 6, 6))[:, None] for m in media]
     exit_n, exit_mu, exit_back = None, 1.0, None
     if media[-1].is_isotropic:
         exit_n, exit_mu = column(media[-1].index), column(media[-1].mu[..., 0, 0])
@@ -437,12 +496,14 @@ def solve_anisotropic_films(media, thickness, wavelength, angle=0.0, azimuth=0.0
     incident = (n0 * np.cos(th)[None, :])[..., None, None]
     t_ps = stack.exit_a @ waves[-1] if exit_n is not None else np.full(r_ps.shape, np.nan + 0j)
     K_R = _gram(r_ps)
-    absorbed = None
+    absorbed = in_sheets = None
     if window is None:
         flux = [stack.flux(w, j) / incident for j, w in enumerate(waves)]
         K_T = flux[-1]
         absorbed = np.stack([top - bottom for top, bottom in zip(flux[:-1], flux[1:])], -3) if len(flux) > 1 \
             else np.zeros(K_R.shape[:-2] + (0, 2, 2), complex)
+        layers = np.array(regions[1:-1], int) - 1
+        in_sheets, absorbed = np.delete(absorbed, layers, -3), absorbed[..., layers, :, :]
     else:
         if exit_n is None or np.any(exit_mu != 1):
             raise ValueError("the incoherent window must be isotropic and non-magnetic")
@@ -463,4 +524,6 @@ def solve_anisotropic_films(media, thickness, wavelength, angle=0.0, azimuth=0.0
         wavelength=lam_in, angle=angle_in, r=shape(helicity(r_ps)), t=shape(helicity(t_ps)), r_ps=shape(r_ps),
         t_ps=shape(t_ps), reflectance_kernel=shape(K_R), transmittance_kernel=shape(K_T), azimuth=float(azimuth),
         absorption_kernel=None if absorbed is None else shape(absorbed),
+        sheet_absorption_kernel=None if in_sheets is None else shape(in_sheets),
+        _layers=[(j - 1, media[j]) for j in regions[1:-1]],
         _state=(stack, d[1:-1], waves, r_ps, k0, n0, exit_n if np.all(exit_mu == 1) else None, shape, window is None))

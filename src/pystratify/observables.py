@@ -120,7 +120,7 @@ def solve_problem(problem, outputs=("rates",), *, theta=None, phi=0, points=None
     achiral result (``solution`` the achiral solver's; equal helicities) with these added; a chiral
     one, or any cylinder, has the chiral solver's ``solution``.
 
-    A problem with :class:`~pystratify.Medium` regions returns the same powers and the helicity pair, with
+    A problem with :class:`~pystratify.Medium` regions or ``sheets`` returns the same powers and the helicity pair, with
     ``solution`` an :class:`~pystratify.AnisotropicFilmSolution`, :class:`~pystratify.AnisotropicCylinderSolution` or
     :class:`~pystratify.AnisotropicSphereSolution`. For a point source beside Medium or chiral regions, ``solution``
     is its :class:`~pystratify.DipoleFilmRates` or :class:`~pystratify.DipoleRadialRates` (every orientation, and
@@ -131,7 +131,7 @@ def solve_problem(problem, outputs=("rates",), *, theta=None, phi=0, points=None
         return _solve_nonlocal(problem, outputs, theta=theta, phi=phi)
     if isinstance(source, FocusedBeam):
         return solve_focused(problem, outputs, points=points, reference=reference)
-    if isinstance(source, PlaneWave) and problem.media:
+    if isinstance(source, PlaneWave) and (problem.media or problem.sheets):
         return _anisotropic_plane_wave(problem, theta)
     if isinstance(source, PlaneWave) and (problem.kappa is not None or source.polarization in _CIRCULAR):
         return _chiral_plane_wave(problem, theta)
@@ -162,7 +162,7 @@ def solve_problem(problem, outputs=("rates",), *, theta=None, phi=0, points=None
         raise ValueError("source must be PlaneWave or PointDipole")
     if geometry == "films" and source.layer is None:
         raise ValueError("planar source needs its region index")
-    if problem.media or problem.kappa is not None:
+    if problem.media or problem.sheets or problem.kappa is not None:
         return _anisotropic_source(problem, outputs, theta, phi)
     model, upper, lower = None, None, None
     if geometry == "films":
@@ -292,17 +292,19 @@ def _anisotropic_plane_wave(problem, theta=None):
     from .anisotropic import _as_medium, solve_anisotropic_films
     from .anisotropic_radial import solve_anisotropic_cylinder, solve_anisotropic_sphere
     source, media, d, window = problem.source, _regions(problem), problem.dimensions, None
+    sheets = problem.sheets
     if problem.geometry == "spheres":
-        return _sphere_powers(solve_anisotropic_sphere(d, media, problem.wavelength, l_max=problem.order), source.polarization)
+        return _sphere_powers(solve_anisotropic_sphere(d, media, problem.wavelength, l_max=problem.order, sheets=sheets),
+                              source.polarization)
     if problem.geometry == "cylinders":
         beta = _axial_wavenumber(problem, _as_medium(media[-1]).index)
-        sol = solve_anisotropic_cylinder(d, media, problem.wavelength, beta=beta, m_max=problem.order)
+        sol = solve_anisotropic_cylinder(d, media, problem.wavelength, beta=beta, m_max=problem.order, sheets=sheets)
         return _cylinder_powers(sol, source.polarization, theta)
     if problem.coherence is not None and "i" in problem.coherence[1:-1]:
-        window = float(d[-2]), complex(media[-1].index if len(media) - 1 in problem.media else media[-1])
+        window = float(d[-2]), complex(_as_medium(media[-1]).index)
         media, d = media[:-1], np.concatenate((d[:-2], [np.inf]))
     sol = solve_anisotropic_films(media, d, problem.wavelength, 0.0 if source.angle is None else source.angle,
-                                  source.azimuth, window=window)
+                                  source.azimuth, sheets=sheets, window=window)
     return _film_powers(sol, source.polarization)
 
 
@@ -310,11 +312,11 @@ def _anisotropic_source(problem, outputs, theta, phi):
     source, geometry, d, wavelength = problem.source, problem.geometry, problem.dimensions, problem.wavelength
     if geometry == "films":
         from .anisotropic_emission import AnisotropicFilmSource
-        model = AnisotropicFilmSource(_regions(problem), d, wavelength, source.layer, source.position)
+        model = AnisotropicFilmSource(_regions(problem), d, wavelength, source.layer, source.position, problem.sheets)
     else:
         from . import radial_emission as r
         kind = r.AnisotropicCylinderSource if geometry == "cylinders" else r.AnisotropicSphereSource
-        model = kind(d, _regions(problem), wavelength, source.position, problem.order)
+        model = kind(d, _regions(problem), wavelength, source.position, problem.order, problem.sheets)
     r = model.rates(problem.tolerance) if geometry == "spheres" else model.rates(problem.tolerance, problem.max_evaluations)
     moments = [(e, np.zeros(3)) if source.dipole_type == "electric" else (np.zeros(3), e) for e in np.eye(3)]
 

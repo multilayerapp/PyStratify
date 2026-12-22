@@ -22,6 +22,11 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   take. `AnisotropicCylinderSource` and `AnisotropicSphereSource` are their point sources, electric, magnetic or
   chiral (`benchmarks/anisotropic_radial_checks.py`: closed forms, fine laminates, Maxwell's equations by finite
   differences, reciprocity, the flat limit).
+- **What only spheres had, in every geometry** (provisional): the solvers and sources of general media take `sheets`
+  (`Sheet`, `Feibelman`), report the energy stored in each region (`energy_by_region`, chiral and crystalline ones
+  included) and the level shift of a source (`shift`); `casimir_polder_films` gives the Casimir–Polder potential in a
+  film stack (`benchmarks/interface_checks.py`: `solve`, `decay_rates`, `shell_energy`, closed forms, Poynting's
+  variation theorem, the static and retarded limits). `Problem(sheets=…)` carries sheets in all three geometries.
 - `Problem` takes a `Medium` for any region, `PlaneWave` an `azimuth`, and a `PointDipole` may now sit beside chiral
   regions (`kappa`) in every geometry; it was refused before.
 - `chiral_planar`'s docstring said r_p = r_s at normal incidence; its (and `coh_tmm`'s) convention is r_p = −r_s.

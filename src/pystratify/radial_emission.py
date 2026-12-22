@@ -28,6 +28,7 @@ from .anisotropic_radial import _checked
 from .chiral_planar import _inv2
 from .farfield import angular_functions
 from .integration import integrate_batched
+from .interfaces import Interface, insert_sheets
 from .radial import _TURN, Body, Channels, _bessel_layer, _march
 
 __all__ = ["DipoleRadialRates", "AnisotropicCylinderSource", "AnisotropicSphereSource"]
@@ -38,7 +39,8 @@ _CHANNELS = 3000                    # partial waves solved together
 @dataclass(frozen=True)
 class DipoleRadialRates(DipoleRates):
     """Rates of every dipole at one point of a cylinder or sphere, as 6 x 6 Hermitian matrices over (p, m) on the local
-    axes: ``total``, ``escape``, ``guided`` (cylinders), ``absorbed`` and ``absorbed_by_region`` (regions, 6, 6).
+    axes: ``total``, ``escape``, ``guided`` (cylinders), ``absorbed``, and its parts ``absorbed_by_region`` (regions,
+    6, 6) and ``absorbed_by_sheet`` (sheets, 6, 6).
     ``orders``: the largest m or l; ``converged`` covers the quadrature, the orders and the balance of the powers."""
 
     total: np.ndarray
@@ -46,6 +48,8 @@ class DipoleRadialRates(DipoleRates):
     guided: np.ndarray
     absorbed: np.ndarray
     absorbed_by_region: np.ndarray
+    absorbed_by_sheet: np.ndarray
+    shift: np.ndarray
     error: float
     balance_error: float
     evaluations: int
@@ -61,17 +65,23 @@ def _dagger(m):
 class _Source:
     geometry = ""
 
-    def __init__(self, radii, media, wavelength, radius):
-        self.radii, self.media = _checked(radii, media, wavelength, self.geometry)
+    def __init__(self, radii, media, wavelength, radius, sheets):
+        self.radii, media = _checked(radii, media, wavelength, self.geometry)
         self.wavelength, self.k0 = float(wavelength), 2 * np.pi / wavelength
         if not np.isfinite(radius) or radius < 0 or np.any(self.radii == radius):
             raise ValueError("the source radius must be nonnegative and off the interfaces")
-        self.layer = int(np.searchsorted(self.radii, radius))
+        self.media, x, self.regions = insert_sheets(media, self.radii, sheets, self.k0, True)
+        self.x = self.k0 * x
+        self.layer = self.regions[int(np.searchsorted(self.radii, radius))]
         m = self.media[self.layer]
         if not m.is_isotropic or m.index.imag != 0 or m.mu[0, 0].imag != 0 or m.index.real <= 0 or m.mu[0, 0].real <= 0:
             raise ValueError("the source region must be isotropic and lossless, eps and mu positive")
         self.lossy = []
         for j, medium in enumerate(self.media[:-1]):
+            if isinstance(medium, Interface):
+                if medium.check_source():
+                    self.lossy.append(j)
+                continue
             loss, size = _loss(medium.tensor), np.max(np.abs(medium.tensor))
             if loss[0] < -1e-12 * size:
                 raise ValueError("a point source needs passive media: (M - M^H)/2i >= 0 for the 6 x 6 tensor M of each region "
@@ -86,7 +96,6 @@ class _Source:
         self.radius = float(radius)
         # on the axis or at the centre only the lowest orders act, and their limit is reached with an error (radius / R)^2
         self.x0 = self.k0 * max(self.radius, 1e-6 * self.radii[0])
-        self.x = self.k0 * self.radii
         self.gap = self.k0 * float(np.min(np.abs(self.radii - self.radius)))
 
     def _jump(self, ch):
@@ -117,7 +126,7 @@ class _Source:
         c0, d0 = direct[..., :2, :], direct[..., 2:, :]
         zero = np.zeros(J.shape[:1] + (2, 2), complex)
         Ri = Ro = zero
-        with np.errstate(under="ignore", over="ignore"):
+        with np.errstate(under="ignore", over="ignore", invalid="ignore"):    # evanescent waves at infinity: masked later
             if s > 0:
                 J1, H1, lj1, lh1 = own.at(self.x[s - 1])
                 (aj, bj), (ah, bh) = ch.waves(J1, self.x[s - 1]), ch.waves(H1, self.x[s - 1])
@@ -177,8 +186,9 @@ class _Source:
         else:
             guided, balance = np.zeros((6, 6), complex), float(np.max(np.abs(rest) / scale))
             sound = balance <= tolerance * size
+        layers = self.regions[:-1]
         converged = bool(sound and error <= tolerance * size and tail <= tolerance * size)
-        return DipoleRadialRates(total, escape, guided, absorbed, lost, error + tail, balance, evaluations, orders, converged, self.Y)
+        return DipoleRadialRates(total, escape, guided, absorbed, lost[layers], np.delete(lost, layers, 0), -hermitian(green) / 2, error + tail, balance, evaluations, orders, converged, self.Y)
 
 
 def _flux(a, reflection):
@@ -188,15 +198,16 @@ def _flux(a, reflection):
 
 class AnisotropicCylinderSource(_Source):
     """A point dipole at ``radius`` in or beside concentric cylinders of general media (``media`` on (rho, phi, z), as
-    :func:`~pystratify.solve_anisotropic_cylinder`)."""
+    :func:`~pystratify.solve_anisotropic_cylinder`, and ``sheets``)."""
 
     geometry = "cylinders"
 
-    def __init__(self, radii, media, wavelength, radius, m_max=None):
-        super().__init__(radii, media, wavelength, radius)
+    def __init__(self, radii, media, wavelength, radius, m_max=None, sheets=None):
+        super().__init__(radii, media, wavelength, radius, sheets)
         bound = lambda M: np.sqrt(np.linalg.norm(M[:3, :3], 2) * np.linalg.norm(M[3:, 3:], 2)) + max(         # noqa: E731
             np.linalg.norm(M[:3, 3:], 2), np.linalg.norm(M[3:, :3], 2))
-        self.slowest = max(bound(m.tensor) for m in self.media)
+        self.slowest = max(bound(m.tensor) for m in self.media if not isinstance(m, Interface))
+        self.plasmons = [k for m in self.media if isinstance(m, Interface) and (k := m.plasmon()) and k < self.slowest + 18 / self.gap]
         self.b_max = max(2 * self.ns, 1.5 * self.slowest) + 18 / self.gap
         self.m_max = None if m_max is None else int(m_max)
         if m_max is not None and not 1 <= m_max <= 1500:
@@ -245,6 +256,7 @@ class AnisotropicCylinderSource(_Source):
         batch = max(1, _CHANNELS // (2 * m_max + 1))
         N, host = len(self.x), self.media[-1].index.real
         lines = sorted({v for m in self.media if m.is_isotropic and (v := float(m.index.real)) < self.b_max})
+        lines += self.plasmons
         both = lambda v: sorted({s * float(u) for u in v for s in (1, -1)})                    # noqa: E731
         if self.lossy:
             whole = integrate_batched(lambda b: self._spectral(b, m_max, True), both([0.0, *lines, self.b_max]), tolerance / 4,
@@ -307,8 +319,8 @@ class AnisotropicSphereSource(_Source):
 
     geometry = "spheres"
 
-    def __init__(self, radii, media, wavelength, radius, l_max=None):
-        super().__init__(radii, media, wavelength, radius)
+    def __init__(self, radii, media, wavelength, radius, l_max=None, sheets=None):
+        super().__init__(radii, media, wavelength, radius, sheets)
         self.l_max = None if l_max is None else int(l_max)
         if l_max is not None and not 1 <= l_max <= 5000:
             raise ValueError("l_max must be an integer in 1..5000")

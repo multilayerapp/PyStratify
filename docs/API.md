@@ -146,7 +146,8 @@ yet; when they do, the shared form may live under `Problem`.
 | `spectral_density` | function | J(ω) and shift over wavelength; README row, tested |
 | `SpectralDensity` | class | returned by `spectral_density` |
 | `casimir_polder` | function | README row, tested |
-| `CasimirPolder` | class | returned by `casimir_polder` |
+| `CasimirPolder` | class | returned by `casimir_polder` and `casimir_polder_films` |
+| `casimir_polder_films` | function | the same potential in a film stack of any media, with sheets; `benchmarks/interface_checks.py` |
 | `green_dyadic` | function | two-point Green's dyadic, `r2` one point or an array (M, 3) of points; README row, tested |
 | `GreenDyadic` | class | returned by `green_dyadic`: dyadics (3, 3), or (M, 3, 3) with `orders` and `converged` (M,) for an array of points |
 | `solve_chiral_films` | function | plane waves on a planar stack with chiral (Pasteur) layers, any angle, batched over wavelength and angle; the package-wide chirality convention (ruling 2); `benchmarks/chiral_planar_checks.py`; `solve_problem` dispatches a chiral film to it |
@@ -162,14 +163,14 @@ yet; when they do, the shared form may live under `Problem`.
 | `solve_anisotropic_films` | function | plane waves on a planar stack of such media, any angle and azimuth, batched; `benchmarks/anisotropic_checks.py` |
 | `AnisotropicFilmSolution` | class | returned by `solve_anisotropic_films`: `ChiralFilmSolution`'s matrices and powers, the absorption of each layer and the field at any depth |
 | `AnisotropicFilmSource` | class | a point dipole (electric, magnetic, chiral) in a stack of such media: `rates`, `pattern`; `benchmarks/anisotropic_emission_checks.py` |
-| `DipoleFilmRates` | class | returned by `AnisotropicFilmSource.rates`: every channel as a 6 × 6 matrix over (p, m); `rate` and `isotropic` evaluate a source |
+| `DipoleFilmRates` | class | returned by `AnisotropicFilmSource.rates`: every channel as a 6 × 6 matrix over (p, m); the level `shift` with them; `rate` and `isotropic` evaluate a source |
 | `solve_anisotropic_sphere` | function | plane waves on a sphere whose layers are any media axial about the radius, tensors on (θ, φ, r); `benchmarks/anisotropic_radial_checks.py` |
 | `AnisotropicSphereSolution` | class | returned by `solve_anisotropic_sphere`: `ChiralSolution`'s T-matrix, which the cross-section and pattern functions take, `absorption_by_region`, `field` anywhere |
 | `solve_anisotropic_cylinder` | function | the same for concentric cylinders, normal and oblique incidence; any constant tensor on (ρ, φ, z) |
 | `AnisotropicCylinderSolution` | class | returned by `solve_anisotropic_cylinder`: `ChiralCylinderSolution`'s T-matrix, which `cross_widths` and `cylinder_pattern` take, `absorption_by_region`, `field` |
 | `AnisotropicSphereSource` | class | a point dipole (electric, magnetic, chiral) in or beside such a sphere: `rates`, `pattern` |
 | `AnisotropicCylinderSource` | class | the same for cylinders |
-| `DipoleRadialRates` | class | returned by their `rates`: as `DipoleFilmRates`, with `absorbed_by_region` |
+| `DipoleRadialRates` | class | returned by their `rates`: as `DipoleFilmRates`, with `absorbed_by_region` and `absorbed_by_sheet` |
 | `Hydrodynamic` | class | the hydrodynamic electron gas of one region (hard wall; Halevi's β(ω), GNOR diffusion); `Problem(hydrodynamic={region: …}, contact=…)` carries it |
 | `solve_nonlocal_film` | function | plane waves on a film stack with hydrodynamic layers |
 | `film_response` | function | its p response over in-plane wavenumbers, with the flux through every interface |

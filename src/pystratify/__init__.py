@@ -13,7 +13,7 @@ Quick start::
     ps.cross_sections(sol).q_ext                         # (401,)
 """
 
-from .casimir import CasimirPolder, casimir_polder
+from .casimir import CasimirPolder, casimir_polder, casimir_polder_films
 from .chiral import ChiralSolution, solve_chiral
 from .chiral_cylinder import ChiralCylinderSolution, helicity_cross_widths, solve_chiral_cylinder
 from .chiral_planar import ChiralFilmSolution, solve_chiral_films
@@ -136,7 +136,7 @@ __all__ = [
     "surface_damping_wavelength",
     "log_riccati",
     "normalized_decay_rates",
-    "casimir_polder",
+    "casimir_polder", "casimir_polder_films",
     "CasimirPolder",
     "green_dyadic",
     "GreenDyadic",

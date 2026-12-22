@@ -183,7 +183,7 @@ class Problem:
     sphere's regions (host last); ``n`` one index per region. ``coherence``: the film's per-region 'c'/'i' column.
     ``kappa``: the Pasteur chirality per region, the shape of ``n``, in the package-wide convention
     (D = eps E + i kappa H, B = mu H - i kappa E; helicity +1 sees n + kappa); the half-spaces of a film and the
-    host of a cylinder or sphere stay achiral, each helicity must see a passive index, and point sources refuse it.
+    host of a cylinder or sphere stay achiral, each helicity must see a passive index, and a point source sits in an achiral region.
     An all-zero ``kappa`` is stored as None, the achiral problem. A chiral film takes an all-coherent stack or one
     incoherent achiral layer directly before the exit medium.
     ``hydrodynamic``: nonlocal metals, ``{region: Hydrodynamic}``, with ``contact`` the condition where two electron
@@ -191,8 +191,11 @@ class Problem:
     local regions.
 
     A region of ``n`` may be a :class:`~pystratify.Medium` instead of an index: a crystal, a magneto-optic, magnetic,
-    chiral or nonreciprocal layer (films; plane waves at any ``azimuth``, point dipoles in isotropic lossless layers).
-    The problem keeps those regions in ``media``, ``{region: Medium}``, and NaN in their place in ``n``.
+    chiral or nonreciprocal layer, on the axes (rho, phi, z) in a cylinder and (theta, phi, r) in a sphere, under plane
+    waves or point dipoles in isotropic lossless regions. The problem keeps those regions in ``media``,
+    ``{region: Medium}``, and NaN in their place in ``n``.
+    ``sheets``: 2D materials and Feibelman surfaces, ``{interface: Sheet, conductivity or Feibelman}``, interface 0 the
+    first of a film and the core's surface; plane waves and point dipoles.
     """
 
     geometry: Literal["films", "cylinders", "spheres"]
@@ -208,6 +211,7 @@ class Problem:
     hydrodynamic: object = None
     contact: str = "electrochemical"
     media: object = None
+    sheets: object = None
 
     def __post_init__(self):
         if self.geometry not in ("films", "cylinders", "spheres"):
@@ -235,8 +239,10 @@ class Problem:
             if isinstance(self.source, PointDipole) and "i" in coherence[1:-1]:
                 raise ValueError("point sources need a coherent stack")
             object.__setattr__(self, "coherence", coherence)
-        if media:
-            self._check_media(media, len(n))
+        sheets = dict(self.sheets or {})
+        if media or sheets:
+            self._check_media(media, len(n), sheets)
+        object.__setattr__(self, "sheets", sheets or None)
         object.__setattr__(self, "media", media or None)
         if isinstance(self.source, FocusedBeam):
             check_focused(self.geometry, n, self.source)
@@ -309,17 +315,23 @@ class Problem:
                 del media[j]
         return np.asarray(given, complex), media
 
-    def _check_media(self, media, count):
+    def _check_media(self, media, count, sheets):
         if self.geometry == "spheres" and not all(m.is_axial for m in media.values()):
             raise ValueError("a sphere's Medium must be unchanged by rotations about the radius (its third axis)")
-        if self.kappa is not None and np.any(np.asarray(self.kappa) != 0) or self.hydrodynamic is not None:
+        from .anisotropic import _as_medium
+        from .interfaces import insert_sheets
+        if sheets and self.hydrodynamic is not None:
+            raise ValueError("sheets beside hydrodynamic regions are not supported")
+        regions = [media.get(j, v) for j, v in enumerate(np.asarray(self.n, object))]
+        insert_sheets([_as_medium(m) for m in regions], np.zeros(count), sheets, 1.0)                    # its refusals
+        if media and (self.kappa is not None and np.any(np.asarray(self.kappa) != 0) or self.hydrodynamic is not None):
             raise ValueError("a problem takes Medium regions, kappa or hydrodynamic regions, not two of them: "
                              "Medium.isotropic(n, kappa=...) is a chiral Medium")
         if isinstance(self.source, FocusedBeam):
-            raise ValueError("focused beams on Medium regions are not supported yet")
+            raise ValueError("focused beams on Medium regions or sheets are not supported yet")
         window = self.coherence is not None and "i" in self.coherence[1:-1]
-        if window and (count - 2 in media or self.coherence[-2] != "i" or "i" in self.coherence[1:-2]):
-            raise ValueError("films with Medium regions take an all-coherent stack or one incoherent layer given by its "
+        if window and (count - 2 in media or count - 2 in sheets or self.coherence[-2] != "i" or "i" in self.coherence[1:-2]):
+            raise ValueError("films with Medium regions or sheets take an all-coherent stack or one incoherent layer given by its "
                              "index directly before the exit medium")
 
 
