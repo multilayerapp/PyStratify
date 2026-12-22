@@ -27,6 +27,9 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   included) and the level shift of a source (`shift`); `casimir_polder_films` gives the Casimir–Polder potential in a
   film stack (`benchmarks/interface_checks.py`: `solve`, `decay_rates`, `shell_energy`, closed forms, Poynting's
   variation theorem, the static and retarded limits). `Problem(sheets=…)` carries sheets in all three geometries.
+- **Hydrodynamic metals against the literature** (`benchmarks/nonlocal_checks.py`): wires (Raza, Toscano, Yan), a Drude
+  sphere (Christensen), a film's standing waves (Melnyk & Harrison), nanoshells and a 40-shell onion with GNOR (Dong),
+  PyMoosh's nonlocal films, and emitters against closed forms at a plane, a sphere and a wire.
 - `Problem` takes a `Medium` for any region, `PlaneWave` an `azimuth`, and a `PointDipole` may now sit beside chiral
   regions (`kappa`) in every geometry; it was refused before.
 - `chiral_planar`'s docstring said r_p = r_s at normal incidence; its (and `coh_tmm`'s) convention is r_p = −r_s.
