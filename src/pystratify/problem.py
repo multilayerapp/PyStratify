@@ -11,10 +11,12 @@ class PlaneWave:
     """A plane wave: ``angle`` of incidence (radians; None = normal incidence for films, perpendicular to the axis
     for cylinders) and ``polarization``: ``"unpolarized"``, ``"s"`` or ``"p"`` (films), ``"axial-electric"`` or
     ``"axial-magnetic"`` (cylinders), or circular on any geometry, ``"left"`` (helicity +1) or ``"right"``
-    (helicity -1), the helicities of the chiral solvers (``Problem.kappa``)."""
+    (helicity -1), the helicities of the chiral solvers (``Problem.kappa``). ``azimuth`` (radians): the direction of
+    the plane of incidence of a film, from x towards y, which only an anisotropic stack notices."""
 
     angle: float | None = None
     polarization: str = "unpolarized"
+    azimuth: float = 0.0
     kind: str = field(default="plane_wave", init=False)
 
     def __post_init__(self):
@@ -22,6 +24,8 @@ class PlaneWave:
             raise ValueError("polarization is unpolarized, s, p, axial-electric, axial-magnetic, left or right")
         if self.angle is not None and (isinstance(self.angle, bool) or not np.isfinite(self.angle)):
             raise ValueError("the angle of incidence is finite (radians), or None")
+        if isinstance(self.azimuth, bool) or not np.isfinite(self.azimuth):
+            raise ValueError("the azimuth is finite (radians)")
 
 
 @dataclass(frozen=True)
@@ -185,6 +189,10 @@ class Problem:
     ``hydrodynamic``: nonlocal metals, ``{region: Hydrodynamic}``, with ``contact`` the condition where two electron
     gases meet (:mod:`pystratify.hydrodynamic`); coherent and achiral, under linear plane waves or point dipoles in
     local regions.
+
+    A region of ``n`` may be a :class:`~pystratify.Medium` instead of an index: a crystal, a magneto-optic, magnetic,
+    chiral or nonreciprocal layer (films; plane waves at any ``azimuth``, point dipoles in isotropic lossless layers).
+    The problem keeps those regions in ``media``, ``{region: Medium}``, and NaN in their place in ``n``.
     """
 
     geometry: Literal["films", "cylinders", "spheres"]
@@ -199,6 +207,7 @@ class Problem:
     kappa: object = None
     hydrodynamic: object = None
     contact: str = "electrochemical"
+    media: object = None
 
     def __post_init__(self):
         if self.geometry not in ("films", "cylinders", "spheres"):
@@ -209,8 +218,10 @@ class Problem:
             raise ValueError("order must be an integer in 1..1500")
         if int(self.max_evaluations) != self.max_evaluations or not 100 <= self.max_evaluations <= 20000:
             raise ValueError("max_evaluations must be an integer in 100..20000")
-        n, dimensions = np.asarray(self.n, complex), np.asarray(self.dimensions, float)
-        if n.ndim != 1 or np.any(~np.isfinite(n)) or np.any(n == 0) or np.any(n.imag < 0):
+        n, media = self._regions()
+        dimensions = np.asarray(self.dimensions, float)
+        indexed = n[[j not in media for j in range(len(n))]] if n.ndim == 1 else n
+        if n.ndim != 1 or np.any(~np.isfinite(indexed)) or np.any(indexed == 0) or np.any(indexed.imag < 0):
             raise ValueError("indices must be finite, passive and nonzero")
         if self.geometry == "films":
             if dimensions.shape != n.shape or len(n) < 2 or not np.isinf(dimensions[0]) or not np.isinf(dimensions[-1]) or np.any(~np.isfinite(dimensions[1:-1])) or np.any(dimensions[1:-1] < 0):
@@ -224,6 +235,9 @@ class Problem:
             if isinstance(self.source, PointDipole) and "i" in coherence[1:-1]:
                 raise ValueError("point sources need a coherent stack")
             object.__setattr__(self, "coherence", coherence)
+        if media:
+            self._check_media(media, len(n))
+        object.__setattr__(self, "media", media or None)
         if isinstance(self.source, FocusedBeam):
             check_focused(self.geometry, n, self.source)
         aperture = isinstance(self.source, FocusedBeam) and self.source.aperture is not None
@@ -274,6 +288,38 @@ class Problem:
             object.__setattr__(self, "hydrodynamic", {j: m for j, m in enumerate(regions) if m is not None})
         object.__setattr__(self, "n", n.copy())
         object.__setattr__(self, "dimensions", dimensions.copy())
+
+    def _regions(self):
+        """(n, {region: Medium}): a Medium that is a plain index becomes that index."""
+        from .anisotropic import Medium
+        given = list(self.n) if np.ndim(self.n) == 1 or isinstance(self.n, (list, tuple)) else None
+        if given is None:
+            return np.asarray(self.n, complex), {}
+        media = dict(self.media or {})
+        media.update({j: v for j, v in enumerate(given) if isinstance(v, Medium)})
+        for j, m in list(media.items()):
+            if not isinstance(m, Medium) or j not in range(len(given)):
+                raise ValueError("media maps a region to its Medium")
+            if any(t.ndim != 2 for t in (m.eps, m.mu, m.xi, m.zeta)):
+                raise ValueError("a problem has one wavelength: a Medium with a wavelength axis is refused")
+            plain = m.is_isotropic and m.mu[0, 0] == 1
+            given[j] = m.index if plain else np.nan
+            if plain:
+                del media[j]
+        return np.asarray(given, complex), media
+
+    def _check_media(self, media, count):
+        if self.geometry != "films":
+            raise ValueError("a Medium is a film's region here: cylinders and spheres take indices and kappa")
+        if self.kappa is not None and np.any(np.asarray(self.kappa) != 0) or self.hydrodynamic is not None:
+            raise ValueError("a problem takes Medium regions, kappa or hydrodynamic regions, not two of them: "
+                             "Medium.isotropic(n, kappa=...) is a chiral Medium")
+        if isinstance(self.source, FocusedBeam):
+            raise ValueError("focused beams on Medium regions are not supported yet")
+        window = self.coherence is not None and "i" in self.coherence[1:-1]
+        if window and (count - 2 in media or self.coherence[-2] != "i" or "i" in self.coherence[1:-2]):
+            raise ValueError("films with Medium regions take an all-coherent stack or one incoherent layer given by its "
+                             "index directly before the exit medium")
 
 
 def check_focused(geometry, n, beam):

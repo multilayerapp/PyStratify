@@ -161,6 +161,8 @@ yet; when they do, the shared form may live under `Problem`.
 | `Medium` | class | any linear medium by its tensors (D = εE + ξH, B = ζE + μH): uniaxial, biaxial, gyrotropic, chiral, nonreciprocal |
 | `solve_anisotropic_films` | function | plane waves on a planar stack of such media, any angle and azimuth, batched; `benchmarks/anisotropic_checks.py` |
 | `AnisotropicFilmSolution` | class | returned by `solve_anisotropic_films`: `ChiralFilmSolution`'s matrices and powers, the absorption of each layer and the field at any depth |
+| `AnisotropicFilmSource` | class | a point dipole (electric, magnetic, chiral) in a stack of such media: `rates`, `pattern`; `benchmarks/anisotropic_emission_checks.py` |
+| `DipoleFilmRates` | class | returned by `AnisotropicFilmSource.rates`: every channel as a 6 × 6 matrix over (p, m); `rate` and `isotropic` evaluate a source |
 | `Hydrodynamic` | class | the hydrodynamic electron gas of one region (hard wall; Halevi's β(ω), GNOR diffusion); `Problem(hydrodynamic={region: …}, contact=…)` carries it |
 | `solve_nonlocal_film` | function | plane waves on a film stack with hydrodynamic layers |
 | `film_response` | function | its p response over in-plane wavenumbers, with the flux through every interface |

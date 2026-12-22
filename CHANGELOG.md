@@ -11,6 +11,11 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   (p, s) and helicity matrices, the absorption of each layer and the field at any depth. No layer is expanded in
   eigenmodes, so critical angles, optic axes and exceptional points need no special case (`benchmarks/anisotropic_checks.py`:
   a 40-digit transfer matrix, closed forms, conservation laws and pyElli).
+- **Point sources in those films** (provisional): `AnisotropicFilmSource` gives the total, escaping, guided and
+  absorbed power of an electric, magnetic or chiral dipole of any orientation from one integration, and its emission
+  pattern by helicity (`benchmarks/anisotropic_emission_checks.py`: `FilmSource`, energy, reciprocity, the static limit
+  at elliptic and hyperbolic crystals, the spheres' far field).
+- `Problem` takes a `Medium` for any film region, and `PlaneWave` an `azimuth`.
 - `chiral_planar`'s docstring said r_p = r_s at normal incidence; its (and `coh_tmm`'s) convention is r_p = −r_s.
 
 - **Nonlocal (hydrodynamic) metals in films, cylinders and spheres** (provisional), under plane waves and electric or
