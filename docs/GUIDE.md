@@ -112,6 +112,31 @@ No optical constants are shipped: pass n + ik from a database such as
 [refractiveindex.info](https://refractiveindex.info). The Drude fits in `DRUDE` exist only for
 what tables cannot supply, the free-electron damping.
 
+## Nonlocal (hydrodynamic) metals
+
+Provisional. Any region of a film stack, cylinder or sphere can carry a hydrodynamic electron gas. Its index stays the
+transverse (local) response, measured data included; the interband background
+ε_b = n² + ω_p²/(ω(ω + iγ)) follows, so β → 0 is the local result.
+
+```python
+import pystratify as ps
+
+ag = ps.Hydrodynamic.from_ev(9.0, 0.07, 1.39e6)        # hbar omega_p, hbar gamma (eV), v_F (m/s)
+wavelength = 400.0                                      # nm
+n_ag = ag.transverse_index(wavelength, eps_b=4.5)       # or a measured n
+shell = ps.Problem("spheres", [10.0, 12.0], [1.46, n_ag, 1.33], wavelength, hydrodynamic={1: ag})
+ps.solve_problem(shell)["cross_sections"]
+wire = ps.Problem("cylinders", [5.0], [n_ag, 1.33], wavelength, ps.PointDipole(6.0), hydrodynamic={0: ag})
+ps.solve_problem(wire)["total"]
+```
+
+E_t and H_t are continuous, and n·J = 0 (hard wall) where the gas meets a region without one. Between two gases
+`contact="electrochemical"` (default) keeps n·J and (β²/ω_p²) ∇·J continuous (Forstmann and Stenschke), and
+`contact="boardman"` keeps n·v and the pressure β² ∇·J (Boardman); both conserve energy, and they differ when the
+plasma frequencies do. Refused: focused beams, incoherent layers, chirality, circular plane waves, and a source or an
+exterior inside the gas. Not computed: sphere emission patterns, fields inside the gas and the guided modes of an
+undamped (γ = 0) stack.
+
 ## Thin-film ellipsometry
 
 Two modules take a spectroscopic ellipsometry measurement from file to fitted thicknesses and optical

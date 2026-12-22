@@ -182,6 +182,9 @@ class Problem:
     host of a cylinder or sphere stay achiral, each helicity must see a passive index, and point sources refuse it.
     An all-zero ``kappa`` is stored as None, the achiral problem. A chiral film takes an all-coherent stack or one
     incoherent achiral layer directly before the exit medium.
+    ``hydrodynamic``: nonlocal metals, ``{region: Hydrodynamic}``, with ``contact`` the condition where two electron
+    gases meet (:mod:`pystratify.hydrodynamic`); coherent and achiral, under linear plane waves or point dipoles in
+    local regions.
     """
 
     geometry: Literal["films", "cylinders", "spheres"]
@@ -194,6 +197,8 @@ class Problem:
     max_evaluations: int = 20000
     coherence: object = None
     kappa: object = None
+    hydrodynamic: object = None
+    contact: str = "electrochemical"
 
     def __post_init__(self):
         if self.geometry not in ("films", "cylinders", "spheres"):
@@ -246,6 +251,27 @@ class Problem:
 
             _window_index(np.zeros(n.size) if self.kappa is None else self.kappa, self.coherence,
                           "chiral films" if self.kappa is not None else "a detector aperture")
+        if self.hydrodynamic is not None:
+            from .nonlocal_sphere import hydrodynamic_regions
+            regions = hydrodynamic_regions(self.hydrodynamic, len(n), host_allowed=self.geometry == "films")
+            if self.geometry == "films" and regions[0] is not None:
+                raise ValueError("the incident medium of a film cannot be hydrodynamic")
+            if isinstance(self.source, PointDipole):
+                layer = self.source.layer if self.geometry == "films" else int(np.searchsorted(dimensions, self.source.position))
+                if layer is not None and regions[layer] is not None or (self.geometry == "films" and regions[-1] is not None):
+                    raise ValueError("a point source and the exteriors of its problem must be local")
+            if isinstance(self.source, FocusedBeam):
+                raise ValueError("focused beams on hydrodynamic stacks are not supported yet")
+            if self.kappa is not None:
+                raise ValueError("a problem takes chiral or hydrodynamic regions, not both")
+            if isinstance(self.source, PlaneWave) and self.source.polarization in ("left", "right"):
+                raise ValueError("hydrodynamic problems take linear or unpolarized plane waves")
+            if self.coherence is not None and "i" in self.coherence[1:-1]:
+                raise ValueError("hydrodynamic films need a fully coherent stack")
+            from .hydrodynamic import CONTACTS
+            if self.contact not in CONTACTS:
+                raise ValueError(f"contact must be one of {CONTACTS}")
+            object.__setattr__(self, "hydrodynamic", {j: m for j, m in enumerate(regions) if m is not None})
         object.__setattr__(self, "n", n.copy())
         object.__setattr__(self, "dimensions", dimensions.copy())
 

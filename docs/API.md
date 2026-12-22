@@ -158,6 +158,17 @@ yet; when they do, the shared form may live under `Problem`.
 | `best_collection_focus` | function | the condenser focus that peaks the power through a film's detector aperture (a window's refocus) |
 | `plate_aberration` | function | the primary spherical aberration of a plane-parallel plate (closed form) |
 | `collimated_beam` | function | a collimated Gaussian (laser) beam of far-field half-angle θ₀ as the `FocusedBeam` with its angular spectrum (NA 6θ₀, Gaussian fill 1/6); round only; `benchmarks/collimated_checks.py` |
+| `Hydrodynamic` | class | the hydrodynamic electron gas of one region (hard wall; Halevi's β(ω), GNOR diffusion); `Problem(hydrodynamic={region: …}, contact=…)` carries it |
+| `solve_nonlocal_film` | function | plane waves on a film stack with hydrodynamic layers |
+| `film_response` | function | its p response over in-plane wavenumbers, with the flux through every interface |
+| `solve_nonlocal_cylinder` | function | concentric cylinders with hydrodynamic regions at any axial wavenumber |
+| `NonlocalCylinder` | class | returned by `solve_nonlocal_cylinder` |
+| `solve_nonlocal_sphere` | function | spheres with hydrodynamic regions |
+| `NonlocalSphere` | class | returned by `solve_nonlocal_sphere` |
+| `nonlocal_sphere_rates` | function | dipole rates beside or inside a sphere with hydrodynamic regions |
+| `NonlocalSphereRates` | class | returned by `nonlocal_sphere_rates` |
+| `NonlocalFilmSource` | class | a point dipole in a film stack with hydrodynamic layers |
+| `NonlocalCylinderSource` | class | a point dipole beside or inside a cylinder with hydrodynamic regions |
 
 ## Legacy
 

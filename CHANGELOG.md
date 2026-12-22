@@ -5,6 +5,11 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **Nonlocal (hydrodynamic) metals in films, cylinders and spheres** (provisional), under plane waves and electric or
+  magnetic point dipoles: `Hydrodynamic` regions through `Problem(hydrodynamic=…, contact=…)` and the
+  `solve_nonlocal_*` functions. Checked against an independent extended-precision global matrix in every geometry, and
+  against closed forms (`tests/test_nonlocal_*.py`). No existing result changes.
+
 ## 0.13.1 — the instrument without pinholes
 
 - **Removed: `pinholes` from `instrument.photometric_absorbance`** (provisional API). An uncovered area fraction p
