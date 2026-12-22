@@ -167,6 +167,14 @@ there and are rerun with `python benchmarks/verify_all.py` ([benchmarks/README.m
   pupil of NA 6θ₀ and fill 1/6; films against an independent quadrature of plane-wave powers over
   exp(−2u/θ₀²) (transmission, off a metal, a chiral film); a sphere and a cylinder at the waist against
   the plane wave times the peak irradiance; the refusals.
+* `test_anisotropic.py`, `test_anisotropic_emission.py`, `test_anisotropic_radial.py`: `Medium` regions in films, cylinders
+  and spheres and their point sources, through the benchmark scripts of the same names (`*_checks.py`), with batches,
+  refusals and the routes through `solve_problem`.
+* `test_interfaces.py`: sheets, Feibelman surfaces, stored energy, level shifts and film Casimir–Polder potentials through
+  `benchmarks/interface_checks.py`, and `Problem(sheets=…)`.
+* `test_nonlocal_*.py`: hydrodynamic metals against an extended-precision global matrix (`nonlocal_reference.py`), closed
+  forms and energy balance; `test_nonlocal_checks.py` against published results, through `benchmarks/nonlocal_checks.py`.
+  The global-matrix tests of the cylinder are the slowest of the suite.
 * `test_problem_kappa.py`: `Problem.kappa` and circular plane waves through `solve_problem`: every route against a
   direct call of the solver it dispatches to (films, with and without an incoherent window; spheres; cylinders,
   widths and pattern; focused beams), an all-zero κ bit for bit against the achiral problem, the exact

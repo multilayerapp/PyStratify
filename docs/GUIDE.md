@@ -8,9 +8,9 @@ thin-film ellipsometry (dispersion models, measurement files and fits), the focu
 
 `solve_problem(Problem(...))` chooses the geometry's modal basis and uses the owned
 response core. NumPy/SciPy supply numerical primitives; external optical engines
-are benchmarks. The development contract accepts passive, isotropic, nonmagnetic
-media, plane waves, and electric/magnetic **3D point dipoles** in lossless source
-and exterior regions. Cylinder point sources integrate the continuous axial spectrum.
+are benchmarks. A region is a passive refractive index, or a `Medium` for anything else
+([below](#crystals-magneto-optics-and-sheets)); the sources are plane waves, focused beams, and
+electric/magnetic **3D point dipoles** in lossless source and exterior regions. Cylinder point sources integrate the continuous axial spectrum.
 
 ```python
 import numpy as np
@@ -112,6 +112,46 @@ No optical constants are shipped: pass n + ik from a database such as
 [refractiveindex.info](https://refractiveindex.info). The Drude fits in `DRUDE` exist only for
 what tables cannot supply, the free-electron damping.
 
+## Crystals, magneto-optics and sheets
+
+Provisional. A region of `n` may be a `Medium`, any linear medium D = εE + ξH, B = ζE + μH given by its tensors:
+`Medium.uniaxial`, `biaxial`, `gyrotropic`, `isotropic` (with `mu` and `kappa`), or the four 3 × 3 matrices themselves
+(ξ = ζ = χ is a Tellegen medium). The axes are the laboratory's (x, y, z) in a film, z pointing into the stack; (ρ, φ, z) in a
+cylinder; (θ, φ, r) in a sphere, where the medium must be axial about the radius (a membrane, a radial magnetization).
+`sheets` puts a 2D material or a Feibelman surface on any interface, `{interface: Sheet, conductivity or Feibelman}`,
+interface 0 being the first of a film and the core's surface.
+
+```python
+import numpy as np
+import pystratify as ps
+
+crystal = ps.Medium.biaxial(1.5, 1.65, 1.9, tilt=0.5, azimuth=0.3)          # radians
+film = ps.Problem("films", [np.inf, 180.0, np.inf], [1.0, crystal, 1.52], 600.0,
+                  ps.PlaneWave(angle=0.8, polarization="p", azimuth=0.2), sheets={0: 0.02 + 0.01j})
+ps.solve_problem(film)["reflectance"]
+
+garnet = ps.Medium.gyrotropic(2.3, (0, 0, 0.02))                            # magnetized along z: D = n²E + i g × E
+wire = ps.Problem("cylinders", [100.0], [garnet, 1.0], 600.0, ps.PointDipole(120.0))
+ps.solve_problem(wire)["total"]
+
+solution = ps.solve_anisotropic_films([1.0, crystal, 1.52], [np.inf, 180.0, np.inf], 600.0, angle=0.8)
+solution.r_ps, solution.absorption([1, 0]), solution.energy_by_region([1, 0])   # Jones matrices, each layer
+E, H = solution.field(90.0, [1, 0])                                         # at a depth of 90 nm
+
+source = ps.AnisotropicFilmSource([1.0, crystal, 1.52], [np.inf, 180.0, np.inf], 600.0, 0, -20.0)
+rates = source.rates()
+rates.rate([1, 0, 0]), rates.rate([1, 0, 0], [0, 1j, 0], "absorbed"), rates.rate([1, 0, 0], channel="shift")
+```
+
+`solve_anisotropic_cylinder` and `solve_anisotropic_sphere` do the same for the round geometries (`t_matrix`,
+`absorption_by_region`, `energy_by_region`, `field`), and `AnisotropicCylinderSource` and `AnisotropicSphereSource` hold
+their point dipoles, electric, magnetic or chiral. One integration gives every orientation: `rates` holds 6 × 6 matrices
+over (p, m). `casimir_polder_films` is the ground-state potential of an atom in a stack of the same media.
+
+Refused: focused beams, gain, a hydrodynamic metal beside a `Medium` or a sheet, incoherent layers other than one window
+before the exit, a source or a host that is not isotropic and lossless, and in a sphere a medium not axial about the
+radius (it couples the multipoles).
+
 ## Nonlocal (hydrodynamic) metals
 
 Provisional. Any region of a film stack, cylinder or sphere can carry a hydrodynamic electron gas. Its index stays the
@@ -136,6 +176,8 @@ E_t and H_t are continuous, and n·J = 0 (hard wall) where the gas meets a regio
 plasma frequencies do. Refused: focused beams, incoherent layers, chirality, circular plane waves, and a source or an
 exterior inside the gas. Not computed: sphere emission patterns, fields inside the gas and the guided modes of an
 undamped (γ = 0) stack.
+`benchmarks/NONLOCAL_CHECKS.md` holds the model against published wires, spheres, films and nanoshells, another code, and
+closed forms for emitters.
 
 ## Thin-film ellipsometry
 
@@ -210,7 +252,7 @@ the local fit. `fit_nk(model, data, start)` then inverts one layer's n and k wav
 2.25 nm) and a SENTECH TiO₂ film; [benchmarks/ELLIPSOMETRY_CODES.md](https://github.com/multilayerapp/PyStratify/blob/main/benchmarks/ELLIPSOMETRY_CODES.md)
 fits the latter with pyElli + lmfit as well (parameters agree to 4e-7).
 
-Not modelled: anisotropic films, graded layers, and depolarisation from the instrument (bandwidth,
+Not fitted: anisotropic films (`solve_anisotropic_films` gives their Jones matrix). Not modelled: graded layers, and depolarisation from the instrument (bandwidth,
 angular spread) or from thickness non-uniformity.
 
 ## Focused illumination

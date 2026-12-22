@@ -41,6 +41,11 @@ direct integration of Maxwell's equations and the replication harvester's own ke
 
 `python benchmarks/byrnes_tmm.py` compares `planar` and `stable` with Byrnes's `tmm`, the lineage both descend from
 ([benchmarks/BYRNES_TMM.md](https://github.com/multilayerapp/PyStratify/blob/main/benchmarks/BYRNES_TMM.md)).
+Four scripts check the media beyond a scalar index: `anisotropic_checks.py` (films: 40-digit transfer matrices, closed
+forms, pyElli, PyMoosh), `anisotropic_emission_checks.py` (their point sources), `anisotropic_radial_checks.py` (cylinders and
+spheres) and `interface_checks.py` (sheets, Feibelman surfaces, stored energy, Casimir–Polder). `nonlocal_checks.py` holds
+hydrodynamic metals against published results, PyMoosh and closed forms. Each prints the report of its name in capitals.
+
 `python benchmarks/planar_field_checks.py` checks the films' fields: `position_resolved`'s H against Maxwell's
 equations, and `inc_field` (stacks with incoherent layers) against a closed form and a band-averaged coherent field
 ([benchmarks/PLANAR_FIELD_CHECKS.md](https://github.com/multilayerapp/PyStratify/blob/main/benchmarks/PLANAR_FIELD_CHECKS.md)).

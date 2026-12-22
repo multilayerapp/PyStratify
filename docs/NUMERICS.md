@@ -237,6 +237,27 @@ Timings on one core, measured on 2026-11-08 ([benchmarks/TIMINGS.md](https://git
 | quadrupole emission pattern, 181 × 361 grid, emitter on / off the grid's axis | 39 ms / 53 ms |
 | 601-wavelength spectrum, graphene-coated sphere | 5.2 ms |
 
+## General media: one kernel for three geometries
+
+* **Formulation** (`anisotropic.py`, `radial.py`). The two normal field components are eliminated, which leaves four
+  tangential ones obeying d/ds ψ = i Δ(s) ψ (Berreman) in depth for a film and in radius for a cylinder or sphere, where
+  Δ depends on the radius through the wave vector (m/x, β/k₀) or √(l(l+1))/x alone. They are turned into incoming and
+  outgoing power waves, so that a slab is a scattering matrix whose norm is at most 1 for a passive medium.
+* **No eigenmodes.** A slab's scattering matrix is a Taylor series over a thin step, doubled by Redheffer star products.
+  Optic axes, critical angles and exceptional points, where eigenvectors merge, need no case of their own, and an opaque
+  layer underflows to zero transmission.
+* **Round layers.** An isotropic or chiral region uses Riccati–Bessel or Bessel columns in the logarithmic form of the
+  isotropic solvers. A crystal has no closed form in general and is marched in steps bounded by its local wavenumber.
+* **Sheets and surfaces** (`interfaces.py`). A 2D sheet or a Feibelman surface is a jump of the tangential field, a layer of
+  zero thickness in the same recursion. The Feibelman jump is unimodular, not unitary: it reproduces `solve`'s.
+* **Emitters.** The rates are quadratic forms, one 6 × 6 matrix per channel, integrated once for all orientations. The
+  total comes from the reflected field, escape and absorption from fluxes, so their balance is a check and is reported
+  (`balance_error`). Lossless guides are integrated on a contour, their guided power being total − escape.
+* **Stored energy** is integrated by Gauss–Legendre panels sized by the phase across the region. For dispersive metals
+  pass `prefactors`; the default is the energy of a medium without dispersion.
+* **Accuracy**: the reports `ANISOTROPIC_CHECKS.md`, `ANISOTROPIC_EMISSION_CHECKS.md`, `ANISOTROPIC_RADIAL_CHECKS.md` and
+  `INTERFACE_CHECKS.md` in `benchmarks/` print every observed value beside its limit.
+
 ## Films: the stable kernel
 
 `pystratify.planar` solves one wavelength and one angle per call, sweeping reflection ratios through every

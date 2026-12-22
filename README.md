@@ -29,12 +29,13 @@ three geometries, with a [theory guide](https://multilayer.app/learn/index.html)
   collimated laser beams and a film's confocal aperture; chiral (Pasteur) layers in all three geometries,
   under plane waves and focused beams of either circular polarization; what a spectrometer's artifacts and an
   oriented film's linear anisotropy do to a measured absorbance and VCD.
+- **Any linear medium, in every geometry** (provisional). Uniaxial and biaxial crystals in any orientation, magneto-optic,
+  magnetic, chiral and nonreciprocal layers, 2D materials and Feibelman surfaces, under plane waves and electric, magnetic
+  or chiral dipoles, with the fields, the absorption and the stored energy of every region.
 - **Nonlocal metals in every geometry** (provisional). Hydrodynamic Drude regions (`Hydrodynamic`: hard wall, Halevi's
   β(ω), GNOR diffusion, two metal/metal contacts) under plane waves and point dipoles, through one recursion that keeps
   the longitudinal wave of a thick shell from cancelling ([docs/GUIDE.md](https://github.com/multilayerapp/PyStratify/blob/main/docs/GUIDE.md)).
-- **Spheres go further.** Absorbing, magnetic, gain and chiral (Pasteur) shells; 2D materials and Feibelman
-  d-parameters on the interfaces; electric, magnetic, chiral and quadrupole emitters; angle-resolved far fields,
-  near fields, stored energy, Casimir–Polder potentials and two-point Green's dyadics.
+- **Spheres go further.** Gain shells, quadrupole emitters, helicity-resolved far fields and two-point Green's dyadics.
 - **Accurate where others break down.** Special functions as complex logarithms and a scaled two-sided recursion
   keep 1e-12 agreement with 60-digit references, energy balance to 1e-14 at 0.05 nm from a lossless interface, and
   absorbing spheres to size parameter 20 000 ([docs/NUMERICS.md](https://github.com/multilayerapp/PyStratify/blob/main/docs/NUMERICS.md)).
