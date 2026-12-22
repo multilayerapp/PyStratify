@@ -158,6 +158,9 @@ yet; when they do, the shared form may live under `Problem`.
 | `best_collection_focus` | function | the condenser focus that peaks the power through a film's detector aperture (a window's refocus) |
 | `plate_aberration` | function | the primary spherical aberration of a plane-parallel plate (closed form) |
 | `collimated_beam` | function | a collimated Gaussian (laser) beam of far-field half-angle θ₀ as the `FocusedBeam` with its angular spectrum (NA 6θ₀, Gaussian fill 1/6); round only; `benchmarks/collimated_checks.py` |
+| `Medium` | class | any linear medium by its tensors (D = εE + ξH, B = ζE + μH): uniaxial, biaxial, gyrotropic, chiral, nonreciprocal |
+| `solve_anisotropic_films` | function | plane waves on a planar stack of such media, any angle and azimuth, batched; `benchmarks/anisotropic_checks.py` |
+| `AnisotropicFilmSolution` | class | returned by `solve_anisotropic_films`: `ChiralFilmSolution`'s matrices and powers, the absorption of each layer and the field at any depth |
 | `Hydrodynamic` | class | the hydrodynamic electron gas of one region (hard wall; Halevi's β(ω), GNOR diffusion); `Problem(hydrodynamic={region: …}, contact=…)` carries it |
 | `solve_nonlocal_film` | function | plane waves on a film stack with hydrodynamic layers |
 | `film_response` | function | its p response over in-plane wavenumbers, with the flux through every interface |

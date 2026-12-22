@@ -5,6 +5,14 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **Films of any linear medium** (provisional): `solve_anisotropic_films` takes a `Medium` per layer, with 3 × 3
+  tensors in D = εE + ξH, B = ζE + μH: uniaxial and biaxial crystals in any orientation, magneto-optic, chiral and
+  nonreciprocal (Tellegen) layers, on isotropic or crystalline substrates, at any angle and azimuth. It returns the
+  (p, s) and helicity matrices, the absorption of each layer and the field at any depth. No layer is expanded in
+  eigenmodes, so critical angles, optic axes and exceptional points need no special case (`benchmarks/anisotropic_checks.py`:
+  a 40-digit transfer matrix, closed forms, conservation laws and pyElli).
+- `chiral_planar`'s docstring said r_p = r_s at normal incidence; its (and `coh_tmm`'s) convention is r_p = −r_s.
+
 - **Nonlocal (hydrodynamic) metals in films, cylinders and spheres** (provisional), under plane waves and electric or
   magnetic point dipoles: `Hydrodynamic` regions through `Problem(hydrodynamic=…, contact=…)` and the
   `solve_nonlocal_*` functions. Checked against an independent extended-precision global matrix in every geometry, and

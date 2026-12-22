@@ -17,7 +17,7 @@ The forward k_z is the branch continuous with k_s (Re(k_z / k_s) > 0; the decayi
 wave): in a passive medium it decays downwards (Im k_z > 0), negative-index and Re(n + s kappa) < 0 waves included.
 
 (p, s) amplitudes are those of :func:`pystratify.planar.coh_tmm` for every wave, forward or backward: E = A_p e1 +
-A_s y with e1 = y x k_hat, so that at normal incidence r_p = r_s. The helicity amplitudes of the same wave are
+A_s y with e1 = y x k_hat, so that at normal incidence r_p = -r_s. The helicity amplitudes of the same wave are
 
     (a_+, a_-) = U (A_p, A_s),   U = [[1, -i], [1, i]] / sqrt(2)   (unitary),
 
@@ -363,8 +363,8 @@ def solve_chiral_films(n, kappa, thickness, wavelength, angle=0.0, *, mu=None, w
         K_R = np.conj(np.swapaxes(r_ps, -1, -2)) @ r_ps
         K_T = np.conj(np.swapaxes(t_ps, -1, -2)) @ (D[..., :, None] * t_ps)
     else:
-        K_R, K_T = _window_kernels(layers, n_arr, window, k0, kx, f_in,
-                                   r_ps, t_ps, _to_ps(S12), _to_ps(S22))
+        K_R, K_T = _window_reflections(col(n_arr, -1), window, k0, kx, f_in, r_ps, t_ps, _to_ps(S12), _to_ps(S22),
+                                       mu=col(mu_arr, -1))
 
     def shape(a):
         a = a if wavelength_arr.ndim else a[0]
@@ -375,15 +375,15 @@ def solve_chiral_films(n, kappa, thickness, wavelength, angle=0.0, *, mu=None, w
                               reflectance_kernel=shape(K_R), transmittance_kernel=shape(K_T))
 
 
-def _window_kernels(layers, n_arr, window, k0, kx, f_in, r_ps, t1, r1_below, t_up):
-    """Reflectance and transmittance kernels with an incoherent window (the last layer) before the exit medium."""
+def _window_reflections(n_window, window, k0, kx, f_in, r_ps, t1, r1_below, t_up, *, mu=1.0):
+    """Reflectance and transmittance kernels with an incoherent window of index ``n_window`` (W, 1) before the exit
+    medium, from the coherent stack's (p, s) matrices seen from above (r_ps, t1) and from the window (r1_below, t_up)."""
     d_w, n_exit = window
     d_w = float(d_w)
     if not np.isfinite(d_w) or d_w < 0:
         raise ValueError("the window thickness must be finite and non-negative")
-    W = n_arr.shape[0]
-    n_exit = np.broadcast_to(np.asarray(n_exit, complex), (W,))[:, None]
-    win = layers[-1]
+    n_exit = np.broadcast_to(np.asarray(n_exit, complex), (n_window.shape[0],))[:, None]
+    win = _Layer(n_window, 0.0, mu, k0, kx)
     exit_layer = _Layer(n_exit, 0.0, 1.0, k0, kx)
     B11, _, B21, _ = _interface(win, exit_layer)
     t2, r2 = _to_ps(B11), _to_ps(B21)

@@ -64,6 +64,7 @@ from .focused import (
     focused_spheres,
 )
 from .cylindrical import solve_cylinder, CylinderSolution, cross_widths, cylinder_pattern
+from .anisotropic import AnisotropicFilmSolution, Medium, solve_anisotropic_films
 from .hydrodynamic import Hydrodynamic
 from .nonlocal_sphere import NonlocalSphere, NonlocalSphereRates, solve_nonlocal_sphere, nonlocal_sphere_rates
 from .nonlocal_cylinder import NonlocalCylinder, solve_nonlocal_cylinder
@@ -78,6 +79,7 @@ __all__ = [
     "focused_films", "focused_spheres", "focused_cylinders", "FocusedResult",
     "focused_field_films", "focused_field_spheres", "focused_field_cylinders", "FocusedField", "focal_field",
     "solve_cylinder", "CylinderSolution", "cross_widths", "cylinder_pattern",
+    "Medium", "solve_anisotropic_films", "AnisotropicFilmSolution",
     "Hydrodynamic", "solve_nonlocal_sphere", "NonlocalSphere", "nonlocal_sphere_rates", "NonlocalSphereRates",
     "solve_nonlocal_cylinder", "NonlocalCylinder", "solve_nonlocal_film", "film_response",
     "NonlocalFilmSource", "NonlocalCylinderSource",
