@@ -121,10 +121,10 @@ CARRIERS = [(1e21, 0.35, 0.08, 3.9), (3e20, 1.0, 0.2, 1.0), (5e22, 0.5, 0.03, 4.
 @pytest.mark.parametrize("N_cm3, mstar, gamma_ev, eps_inf", CARRIERS)
 def test_drude_carrier_matches_harvester(N_cm3, mstar, gamma_ev, eps_inf, monkeypatch):
     """The harvester hard-codes truncated hbar, m_e and eps0 (CODATA 2018, 7.7e-11 / 4.7e-11 / 7e-10 off the
-    scipy.constants values PyStratify uses).  Near the plasma edge eps -> 0 and the offset is amplified, so the
+    CODATA 2022 values PyStratify fixes).  Near the plasma edge eps -> 0 and the offset is amplified, so the
     comparison runs twice: with the harvester's own constants, scaled by the terms that cancel
     (|eps_inf| + |wp^2/w^2|) <= 3e-9, and with its constants replaced by PyStratify's, <= 1e-11 relative."""
-    from scipy import constants
+    from pystratify import _constants as constants
 
     wavelength = np.geomspace(300.0, 20000.0, 400)
     model = dm.EpsilonInf(eps_inf) + dm.DrudeCarrier(N=N_cm3 * 1e6, mstar=mstar, Gamma=gamma_ev)
@@ -134,9 +134,9 @@ def test_drude_carrier_matches_harvester(N_cm3, mstar, gamma_ev, eps_inf, monkey
     old = oracle.evaluate("drude-n", params, wavelength)
     cancelling = eps_inf + (ep / energy) ** 2
     assert np.max(np.abs(model.epsilon(wavelength) - old**2) / cancelling) <= 3e-9
-    monkeypatch.setattr(oracle, "HBAR_EV_S", constants.hbar / constants.e)
-    monkeypatch.setattr(oracle, "ME", constants.m_e)
-    monkeypatch.setattr(oracle, "EPS0", constants.epsilon_0)
+    monkeypatch.setattr(oracle, "HBAR_EV_S", constants.HBAR / constants.E)
+    monkeypatch.setattr(oracle, "ME", constants.M_E)
+    monkeypatch.setattr(oracle, "EPS0", constants.EPSILON_0)
     exact = oracle.evaluate("drude-n", params, wavelength)
     assert scaled(model.index(wavelength), exact) <= 1e-11
     assert scaled(model.epsilon(wavelength), exact**2) <= 1e-11
