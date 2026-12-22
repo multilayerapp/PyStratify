@@ -28,7 +28,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .anisotropic import _as_medium, _isotropic_modes, _loss, _Stack, _rotation, _gram
+from .anisotropic import _as_medium, _isotropic_modes, _loss, _Stack, _rotation
 from .chiral_planar import _inv2
 from .cylindrical import outgoing_root
 from .integration import integrate_batched

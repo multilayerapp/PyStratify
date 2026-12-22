@@ -231,7 +231,7 @@ class AnisotropicCylinderSolution(_Radial):
         return _AXIAL_TO_HELICITY @ self.t @ HELICITY_TO_AXIAL
 
     def _host_columns(self, incident):
-        return np.linalg.solve(self._body.columns[-1].mix(0), (_incident(incident) / _basis(self.media[-1]))[:, None])[..., 0]
+        return np.linalg.solve(self._body.columns[-1].mix(0), (_incident(incident) / _basis(self.media[-1]))[None, :, None])[..., 0]
 
     def absorption_by_region(self, incident="axial-electric", sheets=False):
         """Absorption widths (regions,) of the core and every shell, or of every sheet, for an incident wave as

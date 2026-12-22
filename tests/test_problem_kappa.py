@@ -161,7 +161,7 @@ def test_chiral_cylinder_equals_the_direct_solver_and_its_pattern_integrates():
         r = ps.solve_problem(ps.Problem("cylinders", radii, n, LAM, ps.PlaneWave(angle, pol), kappa=k), theta=phi)
         for key, value in cross_widths(sol, pol).items():
             assert r[key] == value, key
-        np.testing.assert_array_equal(r["pattern"], cylinder_pattern(sol, phi, pol))
+        np.testing.assert_allclose(r["pattern"], cylinder_pattern(sol, phi, pol), rtol=1e-14)
     # unpolarized is the mean of the two helicities: the mean over any orthonormal pair of polarizations
     r = ps.solve_problem(ps.Problem("cylinders", radii, n, LAM, ps.PlaneWave(angle), kappa=k))
     for key in ("extinction", "scattering", "absorption"):

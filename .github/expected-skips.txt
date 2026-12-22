@@ -4,6 +4,8 @@
 #
 # The benchmarks extra (PyMoosh, pyElli, lmfit, scattnlay, pyGDM2, meent, tmm): the `benchmarks` job runs these.
 tests.test_planar_codes*	PyMoosh|elli	CI job `benchmarks` (the benchmarks extra)
+tests.test_anisotropic.*	PyMoosh|elli	CI job `benchmarks`
+tests.test_nonlocal_checks*	PyMoosh	CI job `benchmarks`
 tests.test_gdm_spheres*	pyGDM2	CI job `benchmarks`
 tests.test_rcwa_meent*	meent	CI job `benchmarks`
 tests.test_mie_codes*	scattnlay	CI job `benchmarks`

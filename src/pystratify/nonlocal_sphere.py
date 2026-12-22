@@ -482,7 +482,6 @@ def nonlocal_sphere_rates(radii, n, wavelength, hydrodynamic, r, dipole="electri
         total, radiative, absorbed, tail = _rates_once(radii, n, mu, float(wavelength), hydro, r0, dipole, int(l_max), contact)
         L, converged = int(l_max), bool(np.all(tail <= tol * np.abs(total)))
     else:
-        gap = np.min(np.abs(radii - r0))
         ratio = max(np.max(np.minimum(radii / r0, r0 / radii)), 1e-300)
         L = max(truncation_order(radii[-1], abs(n[-1]), wavelength, "near"),
                 int(np.ceil(np.log(tol) / (2 * np.log(ratio)))) + 10 if ratio < 1 else 50, 8)

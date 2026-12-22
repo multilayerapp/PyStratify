@@ -22,14 +22,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .anisotropic import _I2, _as_medium, _gram, _loss
+from .anisotropic import _I2, _gram, _loss
 from .anisotropic_emission import DipoleRates
 from .anisotropic_radial import _checked
 from .chiral_planar import _inv2
 from .farfield import angular_functions
 from .integration import integrate_batched
 from .interfaces import Interface, insert_sheets
-from .radial import _TURN, Body, Channels, _bessel_layer, _march
+from .radial import _TURN, Body, Channels
 
 __all__ = ["DipoleRadialRates", "AnisotropicCylinderSource", "AnisotropicSphereSource"]
 
