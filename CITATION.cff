@@ -1,12 +1,12 @@
 cff-version: 1.2.0
 message: "If you use PyStratify, please cite it and the STRATIFY paper whose method it implements."
 title: PyStratify
-abstract: "Unified modal response of multilayered films, cylinders and spheres in Python: plane waves, electric/magnetic point dipoles and focused (Cassegrain) beams, after the recursive transfer-matrix method of STRATIFY; and thin-film ellipsometry with dispersion models and least-squares fits."
+abstract: "Unified modal response of multilayered films, cylinders and spheres in Python: plane waves, electric/magnetic point dipoles and focused (Cassegrain) beams, after the recursive transfer-matrix method of STRATIFY; layers of any linear medium (anisotropic, magneto-optic, chiral) and nonlocal (hydrodynamic) metals; and thin-film ellipsometry with dispersion models and least-squares fits."
 type: software
 authors:
   - family-names: Rasskazov
     given-names: Ilia
-version: 0.13.1
+version: 1.0.0
 doi: 10.5281/zenodo.23287561
 identifiers:
   - type: doi
@@ -15,7 +15,7 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.25471037
     description: "PyStratify 0.13.1"
-date-released: 2026-12-20
+date-released: 2026-12-23
 license: GPL-3.0-or-later
 repository-code: "https://github.com/multilayerapp/PyStratify"
 keywords:

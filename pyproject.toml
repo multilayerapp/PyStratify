@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pystratify"
-version = "0.13.2.dev0"
-description = "Unified modal response for multilayered films, cylinders and spheres, under plane waves, point dipoles and focused beams; thin-film ellipsometry with dispersion models and fitting"
+version = "1.0.0"
+description = "Unified modal response for multilayered films, cylinders and spheres of any linear medium, nonlocal metals included, under plane waves, point dipoles and focused beams; thin-film ellipsometry with dispersion models and fitting"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.10"
@@ -16,7 +16,7 @@ keywords = ["Mie theory", "multilayered sphere", "transfer matrix", "thin films"
             "nanophotonics", "plasmonics", "ellipsometry", "dispersion models", "Tauc-Lorentz",
             "optical constants"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Education",
     "Operating System :: OS Independent",

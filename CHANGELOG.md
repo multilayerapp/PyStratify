@@ -3,7 +3,11 @@
 Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/project/pystratify/) and
 [Zenodo](https://doi.org/10.5281/zenodo.23287561) (one DOI per version); `git log` has the full history.
 
-## Unreleased
+## 1.0.0 — any linear medium and nonlocal metals in every geometry, and a frozen API
+
+**The API contract of `docs/API.md` binds from this release**: a frozen name keeps its arguments, results, units and
+conventions through every 1.x, and a legacy one keeps working. The solvers new here are provisional: they may still
+change in a minor release, with a note in this file. No result of 0.13.1 changes.
 
 - **Films of any linear medium** (provisional): `solve_anisotropic_films` takes a `Medium` per layer, with 3 × 3
   tensors in D = εE + ξH, B = ζE + μH: uniaxial and biaxial crystals in any orientation, magneto-optic, chiral and
@@ -38,11 +42,11 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 - The internal helpers `angular_functions`, `log_riccati`, `locate_shell` and `focal_field` left the package's namespace,
   as `docs/API.md` announced; they stay importable from their modules. `pystratify.planar` has an `__all__`.
 - `chiral_planar`'s docstring said r_p = r_s at normal incidence; its (and `coh_tmm`'s) convention is r_p = −r_s.
-
+- The `test` and `benchmarks` extras ask for treams 0.4.7 or later: 0.4.5 cannot load with SciPy 1.17.
 - **Nonlocal (hydrodynamic) metals in films, cylinders and spheres** (provisional), under plane waves and electric or
   magnetic point dipoles: `Hydrodynamic` regions through `Problem(hydrodynamic=…, contact=…)` and the
   `solve_nonlocal_*` functions. Checked against an independent extended-precision global matrix in every geometry, and
-  against closed forms (`tests/test_nonlocal_*.py`). No existing result changes.
+  against closed forms (`tests/test_nonlocal_*.py`).
 
 ## 0.13.1 — the instrument without pinholes
 
