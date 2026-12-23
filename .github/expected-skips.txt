@@ -24,6 +24,5 @@ tests.test_smuthi_spheres*	smuthi	T3: local bench env `smuthi` (Python 3.10)
 tests.test_planar_emission_references*	smuthi	T3: local bench env `smuthi` (Python 3.10)
 tests.test_tmmax_films*	tmmax	T3: local bench env `tmmax` (jax)
 #
-# A test that reads another repository by an absolute path on Ilia's Mac (test_rii.py, PyStratify main since
-# WP07-D2). Proposed: take the path from MULTILAYER_API_DATABASE and give it a CI leg that checks out the API.
-tests.test_rii*test_digest_reproduces_the_apis_pinned_snapshot	the API's shipped (refractiveindex )?database is not here	release machine (the API checkout beside PyStratify, or a CI leg setting PYSTRATIFY_RII_DATABASE; guard on PyStratify branch wp09-test-guards a06f51c)
+# A test that reads another repository's data (test_rii.py).
+tests.test_rii*test_digest_reproduces_the_apis_pinned_snapshot	the API's shipped (refractiveindex )?database is not here	release machine (the API checkout beside PyStratify, or PYSTRATIFY_RII_DATABASE)

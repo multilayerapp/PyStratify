@@ -16,7 +16,9 @@ from pystratify import rii  # noqa: E402
 from tests.oracles import api_rii as api  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures" / "rii"
-API_DATABASE = Path("/Users/iliarasskazov/Projects/multilayerapp/multilayer/backend/data/refractiveindex")
+# The multilayer.app API's shipped database: beside this checkout, or where PYSTRATIFY_RII_DATABASE says.
+API_DATABASE = Path(os.environ.get("PYSTRATIFY_RII_DATABASE",
+                                   Path(__file__).resolve().parents[2] / "multilayer/backend/data/refractiveindex"))
 API_DIGEST = "f546d53a0da54a7bac9fb09a9afa17f719e0267d090bb1ebe106f2967a3f2c36"  # README of that snapshot
 
 PAGES = {  # page id -> what it exercises
