@@ -1,0 +1,71 @@
+name: Report a physics discrepancy
+description: PyStratify disagrees with a measurement, a paper, a formula or another code
+title: "Discrepancy: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you for checking. You do not need to know which side is right. If the case holds up, it can become a public
+        reference case with your name on it.
+  - type: textarea
+    id: structure
+    attributes:
+      label: Structure and source
+      description: >-
+        Geometry; layer thicknesses or radii with units; refractive index of every layer and of the surroundings, and where it
+        comes from; wavelength; the plane wave (angle, polarization) or dipole (position, orientation, electric or magnetic).
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What PyStratify gives
+      description: The quantity, its normalization and its value.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The value and its uncertainty, if you know it. A plot of both curves helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Where the expected value comes from
+      options:
+        - A formula, limit or conservation law
+        - Another code
+        - A published calculation
+        - A measurement
+        - Physical intuition
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Its source
+      description: >-
+        The DOI and figure or equation number, or the code with its version and input. Say if its conventions differ, such as
+        exp(+iωt), the s/p signs or the normalization: these explain many discrepancies.
+    validations:
+      required: true
+  - type: textarea
+    id: script
+    attributes:
+      label: Script
+      description: A short script that prints PyStratify's value. For multilayer.app, paste the share link instead.
+      render: python
+  - type: input
+    id: version
+    attributes:
+      label: PyStratify version
+      description: python -c "import pystratify; print(pystratify.__version__)"
+      placeholder: "1.0.0"
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: If this becomes a reference case
+      options:
+        - label: You may use these values in PyStratify's public benchmarks and credit me by my GitHub name.

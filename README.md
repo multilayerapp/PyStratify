@@ -180,8 +180,17 @@ More, and the accuracy to expect in every regime: [docs/NUMERICS.md](https://git
 | [Audit of STRATIFY](https://github.com/multilayerapp/PyStratify/blob/main/AUDIT.md) | the defects of the MATLAB code that PyStratify fixes |
 | [Learn](https://multilayer.app/learn/index.html) | the theory, from Maxwell's equations to each geometry, with live figures |
 
-PyStratify is before 1.0: the names listed as frozen in the API contract keep their meaning from 1.0 on.
-Questions and bug reports are welcome in [issues](https://github.com/multilayerapp/PyStratify/issues).
+The names listed as frozen in the API contract keep their meaning through every 1.x release; the provisional ones may still
+change in a minor release, with a note in the changelog.
+
+## Contributing
+
+Questions and bug reports are welcome in [issues](https://github.com/multilayerapp/PyStratify/issues). If a result disagrees
+with a paper, a measurement or another code, please
+[report the discrepancy](https://github.com/multilayerapp/PyStratify/issues/new?template=physics-discrepancy.yml).
+[CONTRIBUTING.md](https://github.com/multilayerapp/PyStratify/blob/main/CONTRIBUTING.md) explains how to add a reference case or
+change the code, and what support to expect; see also the project's
+[governance](https://github.com/multilayerapp/PyStratify/blob/main/GOVERNANCE.md) and [code of conduct](https://github.com/multilayerapp/PyStratify/blob/main/CODE_OF_CONDUCT.md).
 
 ## Tests
 
