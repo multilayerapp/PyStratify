@@ -3,6 +3,8 @@
 Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/project/pystratify/) and
 [Zenodo](https://doi.org/10.5281/zenodo.23287561) (one DOI per version); `git log` has the full history.
 
+## Unreleased
+
 ## 1.0.0 — any linear medium and nonlocal metals in every geometry, and a frozen API
 
 **The API contract of `docs/API.md` binds from this release**: a frozen name keeps its arguments, results, units and

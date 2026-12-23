@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generator": "pystratify 1.0.0",
+ "generator": "pystratify 1.0.1.dev0",
  "records": [
   {
    "id": "fresnel-equations",
