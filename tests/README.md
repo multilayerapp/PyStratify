@@ -5,6 +5,9 @@ pip install -e ".[test]"
 pytest
 ```
 
+In parallel, as CI runs it: `pip install pytest-xdist`, then `pytest -n 4 --dist loadfile` (whole files per worker, so
+a file's shared fixtures are built once) with `OPENBLAS_NUM_THREADS=1`.
+
 * `test_stable.py`: the stable film kernel (`pystratify.stable`) through `benchmarks/stable_checks.py`: against
   `planar.coh_tmm` (random, lossy, beyond-critical, gridded, 400- and 8192-layer stacks), repeat groups and detected
   periods against the literal stack, 131072 layers finite and fast, uniaxial layers and layers at their own

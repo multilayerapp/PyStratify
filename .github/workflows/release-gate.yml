@@ -63,6 +63,9 @@ jobs:
   suite:
     needs: provenance
     runs-on: ubuntu-latest
+    env:  # in parallel, as in tests.yml
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
     strategy:
       fail-fast: false
       matrix:
@@ -77,8 +80,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -e ".[${{ matrix.extras }}]"
-      - run: pytest -q -rs --junitxml=junit.xml
+      - run: pip install -e ".[${{ matrix.extras }}]" "pytest-xdist>=3.6"
+      - run: pytest -q -rs -n 4 --dist loadfile --junitxml=junit.xml
       - name: explicit skips only
         if: always()
         run: python .github/scripts/skip_gate.py junit.xml ${{ matrix.skips }} --summary "$GITHUB_STEP_SUMMARY"

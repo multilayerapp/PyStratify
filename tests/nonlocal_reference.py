@@ -9,6 +9,8 @@ Hankel functions are evaluated through K_nu (DLMF 10.27.8), since H = J + iY can
 imaginary argument even in mpmath.
 """
 
+import functools
+
 import mpmath as mp
 import numpy as np
 
@@ -50,6 +52,13 @@ def _root(v):
 # ----------------------------------------------------------------------------- special functions
 def _cyl(kind, m, x):
     """(Z_m(x), Z_m'(x)) for kind 'J' or 'H' (Hankel of the first kind through K)."""
+    return _cyl_at(kind, m, x, mp.mp.prec)
+
+
+@functools.lru_cache(maxsize=4096)
+def _cyl_at(kind, m, x, prec):
+    """`_cyl` at working precision ``prec``, which only labels the cache entry: `_global` asks for the same
+    function once per field component, channel and incident wave."""
     if kind == "J":
         return mp.besselj(m, x), (mp.besselj(m - 1, x) - mp.besselj(m + 1, x)) / 2
     h = lambda v: 2 / mp.pi * mp.power(I, -v - 1) * mp.besselk(v, -I * x)
