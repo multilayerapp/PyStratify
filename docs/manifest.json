@@ -11578,6 +11578,66 @@
    "status": "suite"
   },
   {
+   "id": "films-dipole-26",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "dipole",
+   "reference": "deformed contour of `AnisotropicFilmSource`, identical guides whose modes pair up closer than the search grid",
+   "reference_kind": "method",
+   "quantity": "total rate of a dipole above, inside and between two guides 500, 800 and 3000 nm apart, and in the middle one of three 1200 nm apart",
+   "script": "`benchmarks/emitter_references.py`; `tests/test_planar_emission_references.py::test_identical_guides_against_the_deformed_contour`, `::test_identical_guides_keep_every_mode`",
+   "tolerance": "1e-8; observed in `EMITTER_REFERENCES.md`",
+   "status": "suite. **Caught a bug, 2026-12-26**: through 1.0.0 `FilmSource` lost or half found such a pair (8 % off 30 nm above two guides 500 nm apart with `converged` true; up to a factor of ten further apart, mostly flagged)"
+  },
+  {
+   "id": "films-dipole-27",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "dipole",
+   "reference": "lossless limit of identical guides with weakly absorbing cores (k = 1e-6 to 1e-12)",
+   "reference_kind": "analytic",
+   "quantity": "total rate, and absorbed against the lossless guides' guided rate, above the guides and in the gap, 800 and 2000 nm apart",
+   "script": "`benchmarks/emitter_references.py`; `tests/test_planar_emission_references.py::test_weakly_absorbing_identical_guides_tend_to_the_lossless_ones`",
+   "tolerance": "1e-9 + 20k; observed in `EMITTER_REFERENCES.md`",
+   "status": "suite"
+  },
+  {
+   "id": "films-dipole-28",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "dipole",
+   "reference": "the modes counted by the nodes of the field (`mode_count`) against the search by the phase of r_up r_down",
+   "reference_kind": "method",
+   "quantity": "effective indices of the guided modes of the guides, the Bragg stack and 60 random lossless stacks",
+   "script": "`tests/test_planar_emission_references.py::test_modes_counted_by_nodes_are_those_found_from_the_round_trips`",
+   "tolerance": "1e-10, and no mode fewer",
+   "status": "suite"
+  },
+  {
+   "id": "films-dipole-29",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "dipole",
+   "reference": "the stack's characteristic function at the modes found",
+   "reference_kind": "method",
+   "quantity": "its value at the guided modes of seven lossless stacks and at the leaky and damped modes of two",
+   "script": "`tests/test_planar_emission_references.py::test_characteristic_function_vanishes_at_the_modes`",
+   "tolerance": "1e-8 of its value 1e-3 away",
+   "status": "suite"
+  },
+  {
+   "id": "films-dipole-30",
+   "kind": "benchmark",
+   "geometry": "films",
+   "source": "dipole",
+   "reference": "deformed contour of `AnisotropicFilmSource`, a weakly absorbing layer of an index below the source's",
+   "reference_kind": "method",
+   "quantity": "total rate above the layer, alone and on an absorbing layer",
+   "script": "`benchmarks/emitter_references.py`; `tests/test_planar_emission_references.py::test_the_branch_point_of_a_weakly_absorbing_layer_is_no_mode`",
+   "tolerance": "1e-8; observed in `EMITTER_REFERENCES.md`",
+   "status": "suite"
+  },
+  {
    "id": "films-focused-1",
    "kind": "benchmark",
    "geometry": "films",

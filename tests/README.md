@@ -30,7 +30,10 @@ a file's shared fixtures are built once) with `OPENBLAS_NUM_THREADS=1`.
   guide on a buffer over a high-index substrate, a guide with an absorbing skin) against the reference,
   the deformed contour of `AnisotropicFilmSource`, the lossless guide and smuthi; sources in layers where the
   guided modes are evanescent (the low-index layers of a Bragg stack, a spacer beside a guide, two guides far
-  apart) against the same contour and smuthi; `round_trips` against `half`.
+  apart) against the same contour and smuthi; `round_trips` against `half`; identical guides, whose modes pair
+  up closer than any grid, against the contour and, with weakly absorbing cores, against the lossless ones; the
+  mode count against the search on a grid; the characteristic function at the modes; a weakly absorbing layer's
+  own branch point against the contour.
 * `test_gdm_spheres.py`: pyGDM2's volume dipoles within a few percent of PyStratify for dielectric
   spheres (skipped unless the `benchmarks` extra is installed).
 * `test_mie_codes.py`: spheres against scattnlay and treams (skipped unless the `benchmarks` extra is

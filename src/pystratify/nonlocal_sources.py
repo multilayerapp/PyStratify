@@ -69,6 +69,15 @@ class NonlocalFilmSource(FilmSource):
             return super().probes()
         return [self.layer] if 0 < self.layer < len(self.n) - 1 else []
 
+    @property
+    def local(self):
+        return not any(h is not None for h in self.hydro)
+
+    def guided_poles(self):
+        if self.local:
+            return super().guided_poles()
+        return self._poles_from_round_trips()
+
     def round_trips(self, u, pol):
         if not any(h is not None for h in self.hydro):
             return super().round_trips(u, pol)

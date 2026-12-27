@@ -29,6 +29,22 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   (`benchmarks/emitter_references.py`: Sommerfeld integrals, smuthi, a deformed contour and the lossless limit).
   `AnisotropicFilmSource` keeps its total right on such stacks, on its deformed contour, but still reports a leaky
   mode's power as `guided` or exceeds its budget.
+- **Fixed: `FilmSource` lost modes that lie closer to each other than its search grid, at times with `converged`
+  true.** Identical guides a gap apart carry their modes in pairs whose splitting falls exponentially with the gap
+  (2e-3 in k_ρ/k_source at 500 nm between two 200 nm guides of index 2 in 1.45, 1e-9 at 2000 nm). The search on a grid
+  found one mode of a pair or neither: 30 nm above two such guides 500 nm apart the in-plane rate was 8 % off and
+  reported as converged, and further apart the rates were wrong by up to a factor of ten, mostly flagged. The guided
+  modes of a lossless stack are now counted by the nodes of the field (`FilmSource.mode_count`, Sturm's theorem) and
+  found by bisection on that count, which no spacing escapes, and the residues of modes closer than a patch are
+  fitted together. With a weak absorption or a leak the same pairs are resonances beside the real axis: the zeros of
+  the stack's characteristic function (`FilmSource.characteristic`) are counted around each one found, all are
+  taken, and close ones are integrated together. Stacks whose modes lie apart are unchanged
+  (`benchmarks/emitter_references.py`: the deformed contour and the lossless limit). `NonlocalFilmSource` with
+  hydrodynamic films keeps the search on a grid.
+- **Fixed: `FilmSource` refused stacks with a weakly absorbing layer of an index below the source's** ("a resonance
+  at a branch point cannot be refined"; the unreleased repair above introduced it). The round trip r_up r_down taken
+  in a layer is 1 where the wave runs along that layer, with no mode there; such a root is now dropped unless the
+  characteristic function has a zero at it, and a spurious entry no longer appears in `FilmRates.resonances`.
 
 ## 1.0.0 — any linear medium and nonlocal metals in every geometry, and a frozen API
 

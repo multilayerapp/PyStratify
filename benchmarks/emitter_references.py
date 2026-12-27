@@ -50,6 +50,21 @@ every guided mode (a total of 1.04 instead of 2.06 in the first low-index layer 
 a dipole outside a stack with two guides lost the modes of the lower-index one, all with ``converged``
 true. The cases of ``INSIDE`` are checked against the deformed contour, those in the Bragg stack against
 smuthi as well.
+
+**Modes closer than the search grid.** Identical guides a gap apart carry their modes in pairs (triples for
+three guides) whose splitting falls exponentially with the gap: 2e-3 in k_rho / k_source at 500 nm for the
+guides of ``identical_guides``, 1e-6 at 1200 nm and 1e-9 at 2000 nm. From the
+layer of one guide r_up r_down then passes 1 two or three times between two points of the search grid, and
+through 1.0.0 the pair was lost or half found: a dipole 30 nm above two guides 500 nm apart was 8 % off with
+``converged`` true, and further apart the rates were wrong by up to a factor of ten, mostly flagged. The
+lossless modes are now counted by the nodes of the field (Sturm's theorem), which no spacing escapes, and the
+residues of a group are fitted together; with a weak absorption or a leak the zeros of the stack's
+characteristic function are counted around every mode found. ``PAIRED`` is checked against the deformed
+contour, and the guides with weakly absorbing cores against the lossless ones.
+
+**The branch point of a layer.** r_up r_down taken in a layer is 1 where the wave runs along that layer,
+with no field behind it. A weak absorption in the layer puts that point just off the real axis, where it
+looked like a damped mode at a branch point; ``GRAZING`` is checked against the deformed contour.
 """
 
 from __future__ import annotations
@@ -114,6 +129,29 @@ INSIDE = {
     "two guides 1500 nm apart, above the lower-index one": (*TWO_GUIDES, 0, -30.0),
 }
 SMUTHI_INSIDE = tuple(name for name in INSIDE if name.startswith("Bragg"))  # smuthi overflows across the thick gaps
+
+
+def identical_guides(gap, count=2, k=0.0):
+    """``count`` guides (200 nm of n = 2 + ik) in n = 1.45, ``gap`` nm from one to the next."""
+    core = 2.0 + 1j * k if k else 2.0
+    return [1.45] + [core, 1.45] * count, [inf] + [200.0, gap] * (count - 1) + [200.0, inf]
+
+
+# modes in pairs or triples closer than the search grid: name -> (indices, thicknesses, source layer, depth)
+PAIRED = {
+    "two identical guides 500 nm apart, above them": (*identical_guides(500.0), 0, -30.0),
+    "two identical guides 800 nm apart, in a guide": (*identical_guides(800.0), 1, 80.0),
+    "two identical guides 3000 nm apart, in the gap": (*identical_guides(3000.0), 2, 1500.0),
+    "three identical guides 1200 nm apart, in the middle one": (*identical_guides(1200.0, 3), 3, 80.0),
+}
+PAIRED_GAPS = (800.0, 2000.0)  # the modes of a pair 1e-4 and 1e-9 apart
+PAIRED_LOSS = (1e-6, 1e-9, 1e-12)
+
+# a weakly absorbing layer of an index below the source's: r_up r_down in it is 1 at its own branch point
+GRAZING = {
+    "weakly absorbing film (k = 1e-7) between half-spaces of a higher index": ([3.5, 2.0 + 1e-7j, 3.5], [inf, 280.0, inf], 0, -195.0),
+    "the same film on an absorbing layer": ([3.5, 2.0 + 1e-7j, 1.7 + 0.04j, 3.5], [inf, 280.0, 730.0, inf], 0, -195.0),
+}
 
 
 def parratt(n, d, s, k0):
@@ -294,6 +332,11 @@ def lossless_limit_inside(n, d, k):
     return film_rates(n, d, core, depth), film_rates(absorbing, thicknesses, core, depth)
 
 
+def paired_lossless_limit(gap, k, layer, depth):
+    """Rates at two identical lossless guides, and at the same guides with the core extinction k."""
+    return film_rates(*identical_guides(gap), layer, depth), film_rates(*identical_guides(gap, k=k), layer, depth)
+
+
 def compare(smuthi=True):
     """Worst relative difference per (case, reference)."""
     worst = {}
@@ -331,7 +374,14 @@ def compare(smuthi=True):
             difference = max(np.max(np.abs(absorbing.total - lossless.total)),
                              np.max(np.abs(absorbing.absorbed - lossless.guided)))
             record(name, f"inside, skin k = {k:.0e}", difference)
-    for name, (n, d, layer, depth) in INSIDE.items():
+    for gap in PAIRED_GAPS:
+        for k in PAIRED_LOSS:
+            for layer, depth in ((0, -30.0), (2, gap / 2)):
+                lossless, absorbing = paired_lossless_limit(gap, k, layer, depth)
+                difference = max(np.max(np.abs(absorbing.total - lossless.total)),
+                                 np.max(np.abs(absorbing.absorbed - lossless.guided)))
+                record(f"two identical guides {gap:g} nm apart, above and in the gap", f"lossless limit, core k = {k:.0e}", difference)
+    for name, (n, d, layer, depth) in {**INSIDE, **PAIRED, **GRAZING}.items():
         ours, theirs = inside_contour(n, d, layer, depth)
         record(name, "deformed contour, inside", np.max(np.abs(ours / theirs - 1)))
         if smuthi and name in SMUTHI_INSIDE:
@@ -368,7 +418,9 @@ def report(worst):
     print("glass; there and for the spacer and the two guides the column is the contour for a source in the layer named.")
     print("Inside, skin: a source inside a lossless guide against the same guide with")
     print("an absorbing skin, the larger of the absolute differences of the total and of absorbed against guided")
-    print("(it scales with k).\n")
+    print("(it scales with k). Identical guides: 200 nm of n = 2 in n = 1.45, whose modes come in pairs closer than")
+    print("the search grid; lossless limit: the same difference between lossless cores and cores of extinction k.")
+    print("The weakly absorbing film is 280 nm of n = 2 + 1e-7i under a source 195 nm above it in n = 3.5.\n")
     references = sorted({reference for _, reference in worst})
     names = list(dict.fromkeys(name for name, _ in worst))
     print("| case | " + " | ".join(references) + " |")

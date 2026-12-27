@@ -357,33 +357,53 @@ axis. The total comes from the reflected field, escape and absorption from fluxe
 (`balance_error`) checks the integration, except where both miss the same feature.
 
 * **Guided modes of a lossless stack** are poles on the real axis between the larger exterior index and the largest
-  index (`guided_poles`). Each is subtracted from the integrand and its residue is the guided power.
-* **Where a mode is searched.** A mode is a zero of 1 − r_up r_down in every layer, but a grid finds it only where it
-  oscillates: there the product turns through 1 on the unit circle, and the search follows its phase. In a layer where
-  the mode is evanescent the product is real and its zero sits beside a pole of r_up or r_down; from an exterior it
-  vanishes. A mode oscillates in some layer of index above its own, hence in the local maximum of the index uphill of
-  it: the search runs from every finite layer whose index is a local maximum (`probes`), with r_up r_down of all
-  layers from one Parratt recursion over the whole grid (`round_trips`). The source enters only through the residue.
+  index (`guided_poles`). They are counted, not searched on a grid: the field that decays into the last half-space is
+  carried up through the stack, and the number of its nodes is the number of modes with a larger k_ρ (Sturm's
+  oscillation theorem; `mode_count`). Bisection on that count finds every mode, however close two of them lie. A
+  pole on its own is subtracted from the integrand and its residue, by Romberg extrapolation of symmetric
+  differences, is the guided power. Poles closer than 8e-5 in u (the modes of identical guides far apart) are taken
+  as a group: their residues are fitted together on points outside the group, where only their sum is well
+  determined, and only the sum, the guided power of the group, is used.
 * **Leaky and weakly damped modes** are zeros of 1 − r_up r_down at u_p = centre + i w beside the real axis: a mode
   below the larger exterior index, which leaks into that exterior through a barrier, or any mode of a stack with a
   weak absorption. Their half width w has no lower bound (it falls exponentially with the barrier, linearly with the
   extinction), and no quadrature finds a peak of width 1e-15. `resonances` locates them from the sign changes of
-  Im(r_up r_down) on a grid of the real axis and continues to the zero from there, to second order. One with w below
+  Im(r_up r_down) on a grid of the real axis and continues to the zero from there. One with w below
   `NARROW` (5 %) of its patch (1e-5 in u, less beside a branch point or a neighbour) is taken out of the integrand as
   R/(u − u_p), its residue R from symmetric differences of the Green function about the centre, and integrated in
   closed form over the whole range; a wider one, up to `WIDE` (1e-2), is left to the quadrature with breakpoints
   spaced geometrically about its centre. Wider features are the quadrature's as before.
+* **Where a resonance is searched.** A mode is a zero of 1 − r_up r_down in every layer, but a grid finds it only
+  where it oscillates: there the product turns through 1 on the unit circle, and the search follows its phase. In a
+  layer where the mode is evanescent the product is real and its zero sits beside a pole of r_up or r_down; from an
+  exterior it vanishes. A mode oscillates in some layer of index above its own, hence in the local maximum of the
+  index uphill of it: the search runs from every finite layer whose index is a local maximum (`probes`), with
+  r_up r_down of all layers from one Parratt recursion over the whole grid (`round_trips`).
+* **What the grid cannot tell.** Two resonances of one polarization closer than the grid turn the phase more than
+  once between two of its points, and r_up r_down is also 1 where the wave runs along the layer it is taken in, with
+  no mode there. Both are settled by the stack's characteristic function (`characteristic`): the amplitude of the
+  wave that must come in from the first half-space when none comes in from the last. It is analytic in u between the
+  branch points of the two exteriors, has no poles, and its zeros are the modes. Around every root of the grid search
+  its zeros are counted on a circle of 1.5 grid cells (the winding of its phase); several are all taken, by Newton
+  steps with the zeros already found divided out; every pole is moved to the zero itself; a root with no zero is
+  dropped. Narrow resonances closer than 8e-5 in u are taken out of the integrand together, on one patch, with
+  residues fitted jointly on points outside the group. A patch carries the tails of the resonances of the other
+  patches in closed form, in the total and in the channels.
 * **Where the power goes.** The escape of a half-stack is the flux of its transmitted wave alone, which is exactly
   zero where that wave is evanescent. The power of a narrow resonance is split among the upper exterior, the lower
   one and the absorption by the ratio of those channels for its polarization at its centre, where they share the
   resonant factor; if all three vanish it is a guided mode and is counted as one.
-* **Limits.** Two modes of one polarization closer than the search grid (the supermodes of identical guides far
-  apart) change the sign of the phase twice between two grid points and are both missed: the rates are then wrong,
-  mostly, not always, with `converged` false. With hydrodynamic films
-  (`NonlocalFilmSource`) the search runs at the source plane alone, where their response is known. A resonance within
-  1e-6 of a branch point (a mode exactly at cutoff) is refused with an `ArithmeticError`. The search covers u up to the largest real index of the stack: the surface plasmon of a nearly
-  lossless metal, which lies above it, is not searched for. A buffer of many micrometres carries tens of substrate
-  resonances and can exhaust the default evaluation budget, which is reported. `AnisotropicFilmSource` integrates its
-  total on a deformed contour, which these modes do not disturb, but its escape and absorption on the real axis: for
-  a leaky stack it either exceeds its budget or returns the leaked power as `guided`.
-* **Accuracy**: `benchmarks/EMITTER_REFERENCES.md` (the leaky-guide rows and the skin columns).
+* **Limits.** Two modes that coincide to about 1e-8 in u (identical guides some 2000 nm apart or more) are told
+  apart only to that: their reported positions, and the half widths of such a pair in `FilmRates.resonances`, carry
+  that uncertainty. The rates do not, since only the sums over the pair enter them. If the zeros counted in a circle
+  cannot all be found, an `ArithmeticError` says so. With hydrodynamic films (`NonlocalFilmSource`), whose response
+  is not that of local layers, both searches run on the grid at the source plane, as through 1.0.0: there two modes
+  closer than the grid are missed and a mode evanescent at the source is not found. A resonance within 1e-9 of an
+  exterior index (a mode exactly at cutoff) is refused with an `ArithmeticError`. The search covers u up to the
+  largest real index of the stack: the surface plasmon of a nearly lossless metal, which lies above it, is not
+  searched for. A buffer of many micrometres carries tens of substrate resonances and can exhaust the default
+  evaluation budget, which is reported. `AnisotropicFilmSource` integrates its total on a deformed contour, which
+  these modes do not disturb, but its escape and absorption on the real axis: for a leaky stack it either exceeds
+  its budget or returns the leaked power as `guided`.
+* **Accuracy**: `benchmarks/EMITTER_REFERENCES.md` (the leaky-guide and identical-guide rows, the skin and
+  lossless-limit columns).

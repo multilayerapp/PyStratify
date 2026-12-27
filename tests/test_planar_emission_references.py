@@ -13,10 +13,10 @@ from numpy import inf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 from emitter_references import (  # noqa: E402
-    CONTOUR_BUFFERS, GUIDES, HEIGHTS, INSIDE, LEAKY_BUFFERS, LEAKY_HEIGHT, SKINS, SMUTHI_INSIDE, SOMMERFELD_BUFFERS,
-    STACKS, WAVELENGTH, film_rates, guide_with_loss, image_dipole, inside_contour, leaky_guide, leaky_guide_contour,
-    leaky_guide_reference, lossless_limit_inside, reference_rates, smuthi_rates, stratify_rates,
-    weakly_absorbing_guide,
+    CONTOUR_BUFFERS, GRAZING, GUIDES, HEIGHTS, INSIDE, LEAKY_BUFFERS, LEAKY_HEIGHT, PAIRED, PAIRED_GAPS, PAIRED_LOSS,
+    SKINS, SMUTHI_INSIDE, SOMMERFELD_BUFFERS, STACKS, WAVELENGTH, film_rates, guide_with_loss, identical_guides,
+    image_dipole, inside_contour, leaky_guide, leaky_guide_contour, leaky_guide_reference, lossless_limit_inside,
+    paired_lossless_limit, reference_rates, smuthi_rates, stratify_rates, weakly_absorbing_guide,
 )
 
 
@@ -184,3 +184,103 @@ def test_sources_inside_a_stack_against_smuthi(name):
     n, d, layer, depth = INSIDE[name]
     assert np.allclose(film_rates(n, d, layer, depth).total, smuthi_rates(n, d, abs(depth), layer=layer), rtol=2e-5, atol=0)
 
+
+
+# Identical guides far apart carry their modes in pairs closer than any search grid. Through 1.0.0 a pair was
+# lost or half found, and the rates were wrong, at 500 nm of gap with converged true.
+
+@pytest.mark.parametrize("name", list(PAIRED))
+def test_identical_guides_against_the_deformed_contour(name):
+    ours, theirs = inside_contour(*PAIRED[name])
+    assert np.allclose(ours, theirs, rtol=1e-8, atol=0), (ours, theirs)
+
+
+@pytest.mark.parametrize("gap", [200.0, 500.0, 1000.0, 3000.0, 20000.0])
+def test_identical_guides_keep_every_mode(gap):
+    from pystratify.planar_emission import FilmSource
+
+    for count in (2, 3):
+        source = FilmSource(*identical_guides(gap, count), WAVELENGTH, 0, -30.0)
+        poles = np.array(source.guided_poles())
+        assert len(poles) == 2 * count  # TE0 and TM0 of each guide
+        assert np.all(np.diff(poles) >= 0) and np.all((poles > 1) & (poles < 2.0 / 1.45))
+    # the search by the phase of r_up r_down, which this replaced, loses modes once they pair up
+    if gap >= 1000:
+        assert len(FilmSource(*identical_guides(gap), WAVELENGTH, 0, -30.0)._poles_from_round_trips()) < 4
+
+
+def test_modes_counted_by_nodes_are_those_found_from_the_round_trips():
+    """On stacks whose modes lie apart the two searches agree; the count finds every mode the other does."""
+    from pystratify.planar_emission import FilmSource
+
+    rng = np.random.default_rng(11)
+    stacks = [GUIDES[name] for name in GUIDES] + [INSIDE[name][:2] for name in INSIDE]
+    for _ in range(60):
+        count = int(rng.integers(1, 7))
+        stacks.append(([float(rng.choice([1.0, 1.33, 1.45]))] + list(rng.uniform(1.3, 2.6, count)) + [float(rng.choice([1.0, 1.45, 1.52]))],
+                       [inf] + list(rng.uniform(40, 900, count)) + [inf]))
+    seen = 0
+    for n, d in stacks:
+        source = FilmSource(n, d, WAVELENGTH, 0, -20.0)
+        counted, searched = np.array(source.guided_poles()), np.array(source._poles_from_round_trips())
+        assert len(counted) >= len(searched)
+        for pole in searched:
+            assert np.min(np.abs(counted - pole)) < 1e-10
+        seen += len(counted)
+        # between two modes the count of those above steps by one
+        for pol in "sp":
+            below = [source.mode_count(u, pol)[0] for u in (max(n[0], n[-1]) / n[0] + 1e-9, max(n) / n[0] - 1e-9)]
+            assert below[1] == 0 and below[0] >= 0
+        assert sum(source.mode_count(max(n[0], n[-1]) / n[0] * (1 + 1e-12), pol)[0] for pol in "sp") == len(counted)
+    assert seen > 100
+
+
+def test_characteristic_function_vanishes_at_the_modes():
+    from pystratify.planar_emission import FilmSource
+
+    def smallest(source, u, reference):
+        return min(abs(source.characteristic(u, pol, reference)[0] / source.characteristic(u + 1e-3, pol, reference)[0])
+                   for pol in "sp")
+
+    for n, d in [GUIDES[name] for name in GUIDES] + [INSIDE[name][:2] for name in INSIDE] + [identical_guides(300.0)]:
+        source = FilmSource(n, d, WAVELENGTH, 0, -20.0)
+        poles = source.guided_poles()
+        assert len(poles) > 0
+        for pole in poles:
+            assert smallest(source, pole, pole) < 1e-8
+    # leaky and damped modes: the zeros beside the real axis
+    for n, d in (leaky_guide(500.0), identical_guides(800.0, k=1e-6)):
+        source = FilmSource(n, d, WAVELENGTH, 0, -20.0)
+        found = [(pole, pol) for pole, pol in source.resonances() if pole.imag < 1e-3]
+        assert len(found) >= 2
+        for pole, pol in found:
+            value = source.characteristic(pole, pol, pole.real)[0] / source.characteristic(pole + 1e-3, pol, pole.real)[0]
+            assert abs(value) < 1e-8
+
+
+@pytest.mark.parametrize("k", PAIRED_LOSS)
+@pytest.mark.parametrize("gap", PAIRED_GAPS)
+def test_weakly_absorbing_identical_guides_tend_to_the_lossless_ones(gap, k):
+    """The damped modes of a pair are closer to each other than their patches; 1.0.0 was 2.5e-2 off at k = 1e-14."""
+    for layer, depth in ((0, -30.0), (2, gap / 2)):
+        lossless, absorbing = paired_lossless_limit(gap, k, layer, depth)
+        assert len(lossless.poles) == 4 and len([pole for pole in absorbing.resonances if pole.imag < 1e-5]) == 4
+        assert np.allclose(absorbing.total, lossless.total, rtol=0, atol=1e-9 + 20 * k)
+        assert np.allclose(absorbing.absorbed, lossless.guided, rtol=0, atol=1e-9 + 20 * k)
+        assert np.allclose(absorbing.guided, 0, atol=1e-8)
+        centres = sorted(pole.real for pole in absorbing.resonances if pole.imag < 1e-5)
+        assert np.allclose(centres, lossless.poles, rtol=0, atol=1e-8)
+
+
+# r_up r_down taken in a layer is 1 where the wave runs along that layer. With a weak absorption in the layer
+# that point looked like a damped mode at a branch point and was refused.
+
+@pytest.mark.parametrize("name", list(GRAZING))
+def test_the_branch_point_of_a_weakly_absorbing_layer_is_no_mode(name):
+    from pystratify.planar_emission import FilmSource
+
+    n, d, layer, depth = GRAZING[name]
+    ours, theirs = inside_contour(n, d, layer, depth)
+    assert np.allclose(ours, theirs, rtol=1e-8, atol=0), (ours, theirs)
+    edge = n[1].real / n[0]
+    assert all(abs(pole.real - edge) > 1e-4 for pole, _ in FilmSource(n, d, WAVELENGTH, layer, depth).resonances())

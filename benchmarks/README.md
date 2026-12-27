@@ -59,8 +59,9 @@ with both of pyElli's solvers, the Woollam and SENTECH readers, and a fit of a r
 `python benchmarks/emitter_references.py` checks film emitters: decay rates against Sommerfeld
 integrals written without `pystratify` (themselves pinned to the image dipole at a perfect mirror, to
 5e-12), near lossless guides against [smuthi](https://gitlab.com/AmosEgel/smuthi) and the
-lossless limit of an absorbing guide, and guides whose modes leak through a buffer or are weakly damped
-against the same integrals, smuthi and a deformed contour
+lossless limit of an absorbing guide, guides whose modes leak through a buffer or are weakly damped
+against the same integrals, smuthi and a deformed contour, and identical guides whose modes pair up
+closer than a search grid against that contour
 ([benchmarks/EMITTER_REFERENCES.md](https://github.com/multilayerapp/PyStratify/blob/main/benchmarks/EMITTER_REFERENCES.md)).
 `python benchmarks/mnpbem_spheres.py` checks spheres by a different method, the boundary elements of
 [MNPBEM](https://doi.org/10.17632/gbyj97hfnc.1) run under GNU Octave (`benchmarks/mnpbem_octave.py`
