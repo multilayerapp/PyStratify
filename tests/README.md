@@ -26,7 +26,11 @@ a file's shared fixtures are built once) with `OPENBLAS_NUM_THREADS=1`.
 * `test_planar_emission_references.py`: film emitter rates (electric and magnetic, perpendicular and
   parallel) against the Sommerfeld reference of `benchmarks/emitter_references.py`, itself checked
   against the image dipole at a perfect mirror; sources outside lossless guides against the lossless
-  limit and smuthi (the latter skipped unless smuthi is installed).
+  limit and smuthi (the latter skipped unless smuthi is installed); leaky and weakly damped modes (a
+  guide on a buffer over a high-index substrate, a guide with an absorbing skin) against the reference,
+  the deformed contour of `AnisotropicFilmSource`, the lossless guide and smuthi; sources in layers where the
+  guided modes are evanescent (the low-index layers of a Bragg stack, a spacer beside a guide, two guides far
+  apart) against the same contour and smuthi; `round_trips` against `half`.
 * `test_gdm_spheres.py`: pyGDM2's volume dipoles within a few percent of PyStratify for dielectric
   spheres (skipped unless the `benchmarks` extra is installed).
 * `test_mie_codes.py`: spheres against scattnlay and treams (skipped unless the `benchmarks` extra is

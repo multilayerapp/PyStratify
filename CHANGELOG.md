@@ -5,6 +5,31 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **Fixed: `FilmSource` missed guided modes that are evanescent in the source layer, or that live in another layer
+  than the one it searched from, and still reported convergence.** The modes were searched as zeros of 1 − r_up r_down
+  at the source plane (from an exterior: in the layer of the highest index). Where the mode is evanescent that product
+  is real and the search, which follows its phase, found nothing: a dipole in a low-index layer of a lossless Bragg
+  stack, or in a low-index spacer beside a guide, lost the whole guided power (a total of 1.04 instead of 2.06 in the
+  first low-index layer of four TiO₂/SiO₂ pairs on glass). A dipole outside a stack with two guiding layers lost the
+  modes of the lower-index one. The modes are now searched from every finite layer whose index is a local maximum
+  (`FilmSource.probes`), by one recursion for all of them (`FilmSource.round_trips`), which is also faster. A dipole
+  in the layer of the highest index of a stack with one guiding layer, and every absorbing stack, are unchanged
+  (`benchmarks/emitter_references.py`: the deformed contour of `AnisotropicFilmSource` and smuthi).
+- **Fixed: `FilmSource` dropped the power of leaky and weakly damped modes and still reported convergence.** A guide
+  on a low-index buffer over a higher-index substrate has no guided mode: each mode leaks through the buffer and is
+  a resonance beside the real axis, the narrower the thicker the buffer. A mode damped by a weak absorption is the
+  same object. Narrower than about 1e-9 in k_ρ/k_source the integration ran out of its budget, and narrower still
+  (one to two micrometres of silica under a nitride or titania guide, or a core extinction of 1e-10) the quadrature
+  stepped over the resonance: the total, the escape and the absorption lost the mode's power together, so
+  `balance_error` stayed small and `converged` stayed `True`. Such resonances are now located from the round trip
+  r_up r_down, taken out of the integrand as poles and integrated in closed form, and their power is counted in the
+  channel it ends in (the exterior the mode leaks to, or the absorption). `FilmRates.resonances` lists them as
+  u_p = centre + i·half width; `FilmSource.resonances()` returns them with their polarization. Results that were
+  correct do not change. `solve_problem` with a point dipole in films uses this class
+  (`benchmarks/emitter_references.py`: Sommerfeld integrals, smuthi, a deformed contour and the lossless limit).
+  `AnisotropicFilmSource` keeps its total right on such stacks, on its deformed contour, but still reports a leaky
+  mode's power as `guided` or exceeds its budget.
+
 ## 1.0.0 — any linear medium and nonlocal metals in every geometry, and a frozen API
 
 **The API contract of `docs/API.md` binds from this release**: a frozen name keeps its arguments, results, units and

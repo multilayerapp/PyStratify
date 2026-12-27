@@ -28,6 +28,28 @@ budget, so a very fine resolution or a source closer than ~30 nm can exhaust it.
 **Guided-mode continuity.** A lossless guide is the limit of a weakly absorbing one, so the rates of a
 source outside the guide must be continuous as the core's k -> 0. Before 0.10.3 they were not: from an
 exterior half-space ``FilmSource.guided_poles`` found no poles and the guided power was dropped.
+
+**Leaky and weakly damped modes.** A guide on a low-index buffer on a high-index substrate has no
+guided mode: every mode leaks through the buffer, the more slowly the thicker it is, and is a resonance
+of half width 1e-4 (300 nm of buffer here) to below 1e-26 (2000 nm) in k_rho / k_source. A mode damped
+by a weak absorption is the same object. Through 1.0.0 a resonance narrower than about 1e-9 exhausted
+the evaluation budget and, narrower still, was stepped over: its power was dropped and the result still
+reported convergence. The total fell from 0.87 to 0.17 for a dipole in the guide once the buffer reached
+2000 nm, and likewise for a core absorption k = 1e-10.
+Four checks, each blind to a different part of the repair: the Sommerfeld reference with breakpoints
+around each resonance, as long as it can resolve them; smuthi, whose deflected contour does not see
+how narrow they are; PyStratify's own deformed contour (``AnisotropicFilmSource``, another
+integration of the same total) for a source inside the guide; and the limit k -> 0 of a guide with an
+absorbing skin, whose absorbed power must become the lossless guide's guided power.
+
+**Modes that do not oscillate where the source is.** Through 1.0.0 the guided modes were searched as zeros
+of 1 - r_up r_down at the source plane (from an exterior: in the layer of the highest index), by the
+phase of that product. In a layer where a mode is evanescent the product is real and has no phase to
+follow, so a dipole in a low-index layer of a lossless Bragg stack, or in a spacer beside a guide, lost
+every guided mode (a total of 1.04 instead of 2.06 in the first low-index layer of the stack below), and
+a dipole outside a stack with two guides lost the modes of the lower-index one, all with ``converged``
+true. The cases of ``INSIDE`` are checked against the deformed contour, those in the Bragg stack against
+smuthi as well.
 """
 
 from __future__ import annotations
@@ -66,6 +88,33 @@ GUIDES = {
 }
 GUIDE_HEIGHTS = (30.0, 100.0)
 
+# a guide (200 nm, n = 2) on a silica-like buffer on a high-index substrate, by buffer thickness in nm
+LEAKY_BUFFERS = (300.0, 500.0, 1000.0, 2000.0)
+SOMMERFELD_BUFFERS = (300.0, 500.0)  # wider than 1e-7: narrower, the plain quadrature of the reference fails
+CONTOUR_BUFFERS = (300.0, 2000.0, 4000.0)  # between them the contour code's own escape integrals exceed their budget
+LEAKY_HEIGHT = 100.0  # closer, smuthi's layer matrices overflow on the thick buffers
+SKINS = (1e-7, 1e-10, 1e-13)
+
+
+def leaky_guide(buffer):
+    return [1.0, 2.0, 1.45, 3.5], [inf, 200.0, buffer, inf]
+
+
+# lossless stacks whose guided modes are evanescent in the source layer, or live in another layer than the
+# one of the highest index: name -> (indices, thicknesses, source layer, depth below its upper face in nm;
+# layer 0 with a negative depth is a source above the stack)
+BRAGG = ([1.0] + [2.3, 1.46] * 4 + [1.52], [inf] + [70.0, 108.0] * 4 + [inf])
+TWO_GUIDES = ([1.0, 2.0, 1.45, 2.3, 1.45], [inf, 200.0, 1500.0, 150.0, inf])
+INSIDE = {
+    "Bragg stack, in its first high-index layer": (*BRAGG, 1, 26.0),
+    "Bragg stack, in its first low-index layer": (*BRAGG, 2, 40.0),
+    "Bragg stack, in its last low-index layer": (*BRAGG, 8, 40.0),
+    "guide with a spacer of the substrate's index, in the spacer": ([1.0, 2.0, 1.45, 1.45], [inf, 200.0, 2000.0, inf], 2, 50.0),
+    "two guides 1500 nm apart, in the gap": (*TWO_GUIDES, 2, 100.0),
+    "two guides 1500 nm apart, above the lower-index one": (*TWO_GUIDES, 0, -30.0),
+}
+SMUTHI_INSIDE = tuple(name for name in INSIDE if name.startswith("Bragg"))  # smuthi overflows across the thick gaps
+
 
 def parratt(n, d, s, k0):
     """r_s, r_p of the stack below the source medium n[0], at s = k_rho / (n[0] k0)."""
@@ -89,7 +138,9 @@ def parratt(n, d, s, k0):
 def reference_rates(n, d, height, dipole="electric", mirror=False, poles=()):
     """(perpendicular, parallel) rates of a dipole at ``height`` above the stack n[1:], d[1:].
 
-    ``poles`` (effective indices) become quadrature breakpoints; they must be off the real axis.
+    ``poles`` (effective indices) become quadrature breakpoints; they must be off the real axis. One
+    given as n_eff + i w, w its half width, adds breakpoints at n_eff +- w 8^k: a resonance narrower
+    than the first panels of the quadrature is otherwise stepped over.
     """
     k0 = 2 * np.pi / WAVELENGTH
     x = 2 * n[0].real * k0 * height
@@ -111,7 +162,12 @@ def reference_rates(n, d, height, dipole="electric", mirror=False, poles=()):
         return value.imag * np.exp(-x * sinh)
 
     top = np.arcsinh(60 / x)  # e^{-x sinh t} < 1e-26 beyond
-    breaks = [np.arccosh(p / n[0].real) for p in poles if p > n[0].real]
+    breaks = []
+    for pole in poles:
+        centre, width = float(np.real(pole)), float(np.imag(pole))
+        near = [centre] + [centre + sign * width * 8 ** k for sign in (-1, 1) for k in range(40)
+                           if 0 < width * 8 ** k < 0.05]
+        breaks += [np.arccosh(v / n[0].real) for v in near if v > n[0].real]
     plasmon = abs(np.sqrt(n[1] ** 2 / (n[1] ** 2 + n[0] ** 2)))  # a surface plasmon on the first interface
     if not mirror and plasmon > 1:
         breaks.append(np.arccosh(plasmon))
@@ -144,8 +200,9 @@ def stratify_rates(n, d, height, dipole="electric", below=False, tolerance=1e-10
     return out["total"][:2]
 
 
-def smuthi_rates(n, d, height, resolution=2e-3):
-    """smuthi's (perpendicular, parallel) rates, source in n[0] at ``height`` above the stack."""
+def smuthi_rates(n, d, height, resolution=2e-3, layer=0):
+    """smuthi's (perpendicular, parallel) rates, source in n[0] at ``height`` above the stack, or in the finite
+    layer ``layer`` at the depth ``height`` below its upper face."""
     stdout = sys.stdout
     with contextlib.redirect_stdout(io.StringIO()):
         import smuthi.fields as fields
@@ -155,14 +212,16 @@ def smuthi_rates(n, d, height, resolution=2e-3):
     bottom_up = list(n[::-1])
     thicknesses = [0.0] + list(d[1:-1][::-1]) + [0.0]
     system = layers.LayerSystem(thicknesses=thicknesses, refractive_indices=bottom_up)
-    x = 2 * 2 * np.pi / WAVELENGTH * n[0].real * height
-    neff_max = min(40.0, n[0].real * np.sqrt(1 + (40 / x) ** 2) + max(abs(np.asarray(n))))
+    gap = height if layer == 0 else min(height, d[layer] - height)
+    x = 2 * 2 * np.pi / WAVELENGTH * n[layer].real * gap
+    neff_max = min(40.0, n[layer].real * np.sqrt(1 + (40 / x) ** 2) + max(abs(np.asarray(n))))
     kpar = fields.reasonable_Sommerfeld_kpar_contour(WAVELENGTH, layer_refractive_indices=bottom_up,
                                                      neff_resolution=resolution, neff_max=neff_max)
     rates = []
     for moment in ([0, 0, 1], [1, 0, 0]):
         # a dipole couples to azimuthal orders |m| <= 1, so 24 angles integrate exactly
-        source = initial.DipoleSource(WAVELENGTH, moment, [0, 0, sum(thicknesses) + height], k_parallel_array=kpar,
+        z = sum(thicknesses) + height if layer == 0 else sum(d[layer:-1]) - height  # z = 0 at the lowest interface
+        source = initial.DipoleSource(WAVELENGTH, moment, [0, 0, z], k_parallel_array=kpar,
                                       azimuthal_angles_array=np.linspace(0, 2 * np.pi, 25))
         with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -184,6 +243,55 @@ def weakly_absorbing_guide(n, d, height, k=1e-3):
     poles = np.array(FilmSource(n, d, WAVELENGTH, core, d[core] / 2).guided_poles()) * n[core]
     absorbing = guide_with_loss(n, k)
     return stratify_rates(absorbing, d, height), reference_rates(absorbing, d, height, poles=poles)
+
+
+def film_rates(n, d, layer, depth, dipole="electric", tolerance=1e-8):
+    """``FilmSource.rates`` (every channel), refused unless it reports convergence."""
+    from pystratify.planar_emission import FilmSource
+
+    rates = FilmSource(n, d, WAVELENGTH, layer, depth, dipole).rates(tolerance)
+    if not rates.converged:
+        raise ArithmeticError(f"PyStratify did not converge: error {rates.error}, balance {rates.balance_error}")
+    return rates
+
+
+def leaky_guide_reference(buffer, height, dipole="electric"):
+    """PyStratify and the Sommerfeld reference above a leaky guide; its resonances are breakpoints."""
+    n, d = leaky_guide(buffer)
+    rates = film_rates(n, d, 0, -height, dipole, 1e-9)
+    return rates.total, reference_rates(n, d, height, dipole, poles=[pole * n[0] for pole in rates.resonances])
+
+
+def leaky_guide_contour(buffer, depth=80.0):
+    """Total rates of a dipole inside the leaky guide: ``FilmSource`` and the deformed contour."""
+    n, d = leaky_guide(buffer)
+    contour = ps.AnisotropicFilmSource(n, d, WAVELENGTH, 1, depth).rates(1e-8)
+    if not contour.converged:
+        raise ArithmeticError("the deformed contour did not converge")
+    return film_rates(n, d, 1, depth).total, np.array([contour.rate((0, 0, 1)).real, contour.rate((1, 0, 0)).real])
+
+
+def inside_contour(n, d, layer, depth):
+    """Total rates of a dipole in ``layer`` at ``depth``: ``FilmSource`` and the deformed contour."""
+    contour = ps.AnisotropicFilmSource(n, d, WAVELENGTH, layer, depth).rates(1e-8)
+    if not contour.converged:
+        raise ArithmeticError("the deformed contour did not converge")
+    return (film_rates(n, d, layer, depth).total,
+            np.array([contour.rate((0, 0, 1)).real, contour.rate((1, 0, 0)).real]))
+
+
+def guide_with_skin(n, d, k, fraction=0.2):
+    """The guide with the lowest ``fraction`` of its core absorbing (k), and the source 40% into the core."""
+    core = 1 + int(np.argmax(np.real(n[1:-1])))
+    layers = list(n[:core + 1]) + [n[core] + 1j * k] + list(n[core + 1:])
+    thicknesses = list(d[:core]) + [(1 - fraction) * d[core], fraction * d[core]] + list(d[core + 1:])
+    return layers, thicknesses, core, 0.4 * d[core]
+
+
+def lossless_limit_inside(n, d, k):
+    """Rates of a dipole inside a lossless guide, and inside the same guide with an absorbing skin."""
+    absorbing, thicknesses, core, depth = guide_with_skin(n, d, k)
+    return film_rates(n, d, core, depth), film_rates(absorbing, thicknesses, core, depth)
 
 
 def compare(smuthi=True):
@@ -218,6 +326,31 @@ def compare(smuthi=True):
             if smuthi:
                 ours = stratify_rates(n, d, height, tolerance=1e-8)
                 record(name, "smuthi", np.max(np.abs(ours / smuthi_rates(n, d, height) - 1)))
+        for k in SKINS:
+            lossless, absorbing = lossless_limit_inside(n, d, k)
+            difference = max(np.max(np.abs(absorbing.total - lossless.total)),
+                             np.max(np.abs(absorbing.absorbed - lossless.guided)))
+            record(name, f"inside, skin k = {k:.0e}", difference)
+    for name, (n, d, layer, depth) in INSIDE.items():
+        ours, theirs = inside_contour(n, d, layer, depth)
+        record(name, "deformed contour, inside", np.max(np.abs(ours / theirs - 1)))
+        if smuthi and name in SMUTHI_INSIDE:
+            theirs = smuthi_rates(n, d, abs(depth), layer=layer)
+            record(name, "smuthi", np.max(np.abs(ours / theirs - 1)))
+    for buffer in sorted({*LEAKY_BUFFERS, *CONTOUR_BUFFERS}):
+        name = f"leaky guide, {buffer:g} nm buffer"
+        if buffer in SOMMERFELD_BUFFERS:
+            for height in GUIDE_HEIGHTS:
+                for dipole in ("electric", "magnetic"):
+                    ours, theirs = leaky_guide_reference(buffer, height, dipole)
+                    record(name, "Sommerfeld", np.max(np.abs(ours / theirs - 1)))
+        if buffer in CONTOUR_BUFFERS:
+            ours, theirs = leaky_guide_contour(buffer)
+            record(name, "deformed contour, inside", np.max(np.abs(ours / theirs - 1)))
+        if smuthi and buffer in LEAKY_BUFFERS:
+            n, d = leaky_guide(buffer)
+            ours = film_rates(n, d, 0, -LEAKY_HEIGHT).total
+            record(name, "smuthi", np.max(np.abs(ours / smuthi_rates(n, d, LEAKY_HEIGHT) - 1)))
     return worst
 
 
@@ -228,6 +361,14 @@ def report(worst):
           f"{', '.join(f'{h:g}' for h in HEIGHTS)} nm")
     print(f"(guides: {', '.join(f'{h:g}' for h in GUIDE_HEIGHTS)} nm, sources above and below; smuthi: electric,")
     print("above). The image-dipole rows check the Sommerfeld reference itself (absolute difference).\n")
+    print("Leaky guide: 200 nm of n = 2 on a buffer of n = 1.45 on n = 3.5, whose modes leak through the buffer;")
+    print(f"Sommerfeld at {', '.join(f'{h:g}' for h in GUIDE_HEIGHTS)} nm above, smuthi at {LEAKY_HEIGHT:g} nm above, "
+          "the deformed contour")
+    print("for a source inside the guide. The Bragg stack is four pairs of 70 nm of n = 2.3 and 108 nm of n = 1.46 on")
+    print("glass; there and for the spacer and the two guides the column is the contour for a source in the layer named.")
+    print("Inside, skin: a source inside a lossless guide against the same guide with")
+    print("an absorbing skin, the larger of the absolute differences of the total and of absorbed against guided")
+    print("(it scales with k).\n")
     references = sorted({reference for _, reference in worst})
     names = list(dict.fromkeys(name for name, _ in worst))
     print("| case | " + " | ".join(references) + " |")

@@ -5,14 +5,33 @@ perpendicular and parallel total rates over electric and magnetic dipoles and he
 (guides: 30, 100 nm, sources above and below; smuthi: electric,
 above). The image-dipole rows check the Sommerfeld reference itself (absolute difference).
 
-| case | Sommerfeld | Sommerfeld, core k = 1e-3 | continuity, core k = 1e-7 | image dipole | smuthi |
-|---|---|---|---|---|---|
-| perfect mirror, electric | - | - | - | 8.9e-16 | - |
-| perfect mirror, magnetic | - | - | - | 1.0e-15 | - |
-| air above glass | 3.3e-13 | - | - | - | - |
-| glass above air (total internal reflection) | 2.3e-13 | - | - | - | - |
-| air above 60 nm silver on glass | 3.1e-12 | - | - | - | - |
-| air above an absorbing 100 nm film on glass | 5.0e-12 | - | - | - | - |
-| air above silver, a lossy film and glass | 2.4e-12 | - | - | - | - |
-| air above 200 nm TiO2 on glass | - | 1.8e-13 | 1.6e-07 | - | 4.8e-07 |
-| air above 150 nm SiN on SiO2 | - | 1.9e-13 | 2.1e-07 | - | 2.1e-07 |
+Leaky guide: 200 nm of n = 2 on a buffer of n = 1.45 on n = 3.5, whose modes leak through the buffer;
+Sommerfeld at 30, 100 nm above, smuthi at 100 nm above, the deformed contour
+for a source inside the guide. The Bragg stack is four pairs of 70 nm of n = 2.3 and 108 nm of n = 1.46 on
+glass; there and for the spacer and the two guides the column is the contour for a source in the layer named.
+Inside, skin: a source inside a lossless guide against the same guide with
+an absorbing skin, the larger of the absolute differences of the total and of absorbed against guided
+(it scales with k).
+
+| case | Sommerfeld | Sommerfeld, core k = 1e-3 | continuity, core k = 1e-7 | deformed contour, inside | image dipole | inside, skin k = 1e-07 | inside, skin k = 1e-10 | inside, skin k = 1e-13 | smuthi |
+|---|---|---|---|---|---|---|---|---|---|
+| perfect mirror, electric | - | - | - | - | 8.9e-16 | - | - | - | - |
+| perfect mirror, magnetic | - | - | - | - | 1.0e-15 | - | - | - | - |
+| air above glass | 3.3e-13 | - | - | - | - | - | - | - | - |
+| glass above air (total internal reflection) | 2.3e-13 | - | - | - | - | - | - | - | - |
+| air above 60 nm silver on glass | 3.1e-12 | - | - | - | - | - | - | - | - |
+| air above an absorbing 100 nm film on glass | 5.0e-12 | - | - | - | - | - | - | - | - |
+| air above silver, a lossy film and glass | 2.4e-12 | - | - | - | - | - | - | - | - |
+| air above 200 nm TiO2 on glass | - | 1.8e-13 | 1.6e-07 | - | - | 6.0e-08 | 7.8e-11 | 6.4e-11 | 4.8e-07 |
+| air above 150 nm SiN on SiO2 | - | 1.8e-13 | 2.1e-07 | - | - | 3.5e-08 | 6.1e-11 | 7.1e-11 | 2.1e-07 |
+| Bragg stack, in its first high-index layer | - | - | - | 7.2e-11 | - | - | - | - | 1.5e-06 |
+| Bragg stack, in its first low-index layer | - | - | - | 1.7e-10 | - | - | - | - | 1.4e-07 |
+| Bragg stack, in its last low-index layer | - | - | - | 2.0e-10 | - | - | - | - | 1.5e-07 |
+| guide with a spacer of the substrate's index, in the spacer | - | - | - | 2.7e-11 | - | - | - | - | - |
+| two guides 1500 nm apart, in the gap | - | - | - | 1.1e-11 | - | - | - | - | - |
+| two guides 1500 nm apart, above the lower-index one | - | - | - | 1.0e-11 | - | - | - | - | - |
+| leaky guide, 300 nm buffer | 2.6e-13 | - | - | 1.3e-13 | - | - | - | - | 5.6e-08 |
+| leaky guide, 500 nm buffer | 3.5e-12 | - | - | - | - | - | - | - | 1.4e-06 |
+| leaky guide, 1000 nm buffer | - | - | - | - | - | - | - | - | 3.5e-07 |
+| leaky guide, 2000 nm buffer | - | - | - | 9.2e-11 | - | - | - | - | 4.2e-06 |
+| leaky guide, 4000 nm buffer | - | - | - | 1.1e-10 | - | - | - | - | - |

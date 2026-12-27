@@ -62,6 +62,22 @@ class NonlocalFilmSource(FilmSource):
         response = film_response(n, d, self.wavelength, self.ks * u, hydro, self.contact)
         return complex(response.r[0]), response
 
+    def probes(self):
+        """With hydrodynamic films the modes are searched at the source plane alone, where their response is
+        known: none from an exterior."""
+        if not any(h is not None for h in self.hydro):
+            return super().probes()
+        return [self.layer] if 0 < self.layer < len(self.n) - 1 else []
+
+    def round_trips(self, u, pol):
+        if not any(h is not None for h in self.hydro):
+            return super().round_trips(u, pol)
+        u = np.atleast_1d(np.asarray(u, float))
+        trips = np.full((len(self.n) - 2, len(u)), np.nan, complex)
+        if 0 < self.layer < len(self.n) - 1:
+            trips[self.layer - 1] = [self.half(x, self.upper, pol)[0] * self.half(x, self.lower, pol)[0] for x in u]
+        return trips
+
     def half_power(self, half, data, pol):
         if len(data) != 2 or not isinstance(data[1], FilmResponse):
             return super().half_power(half, data, pol)
