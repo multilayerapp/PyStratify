@@ -3,7 +3,7 @@
 Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/project/pystratify/) and
 [Zenodo](https://doi.org/10.5281/zenodo.23287561) (one DOI per version); `git log` has the full history.
 
-## Unreleased
+## 1.0.1 — a dipole in films finds every guided, leaky and weakly damped mode
 
 - **Fixed: `FilmSource` missed guided modes that are evanescent in the source layer, or that live in another layer
   than the one it searched from, and still reported convergence.** The modes were searched as zeros of 1 − r_up r_down
