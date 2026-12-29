@@ -30,6 +30,16 @@ class PlaneWave:
 
 @dataclass(frozen=True)
 class PointDipole:
+    """A point dipole, an ``"electric"`` or ``"magnetic"`` emitter (``dipole_type``), in a lossless region.
+
+    ``position`` is a length in the unit of the problem. In films it is the depth inside region ``layer`` (required;
+    0 is the incident medium): from that region's first interface, and negative in the incident medium, so ``-10`` with
+    ``layer=0`` is 10 above the stack. In cylinders and spheres it is the distance from the axis or the centre, which
+    fixes the region, and ``layer`` is not needed. ``intrinsic_quantum_yield`` is the emitter's quantum yield in its own
+    homogeneous medium; it enters the efficiencies and the lifetime factor, not the rates. The orientations are all
+    returned: see :func:`~pystratify.solve_problem`.
+    """
+
     position: float
     dipole_type: Literal["electric", "magnetic"] = "electric"
     layer: int | None = None
@@ -180,7 +190,10 @@ class Problem:
     """One wavelength of one geometry under one source, solved by :func:`~pystratify.solve_problem`.
 
     ``dimensions``: film thicknesses (infinite half-spaces first and last) or the outer radii of a cylinder's or
-    sphere's regions (host last); ``n`` one index per region. ``coherence``: the film's per-region 'c'/'i' column.
+    sphere's regions (host last); ``n`` one index per region; ``wavelength`` in vacuum. ``source``: a :class:`PlaneWave`,
+    :class:`PointDipole` or :class:`FocusedBeam`. ``tolerance`` and ``max_evaluations`` bound the integrals and sums over
+    modes; ``order`` fixes the highest multipole or azimuthal order, otherwise chosen from the problem.
+    ``coherence``: the film's per-region 'c'/'i' column.
     ``kappa``: the Pasteur chirality per region, the shape of ``n``, in the package-wide convention
     (D = eps E + i kappa H, B = mu H - i kappa E; helicity +1 sees n + kappa); the half-spaces of a film and the
     host of a cylinder or sphere stay achiral, each helicity must see a passive index, and a point source sits in an achiral region.

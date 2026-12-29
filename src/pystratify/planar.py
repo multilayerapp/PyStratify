@@ -379,6 +379,16 @@ def coh_tmm_wavelength_sweep(
     include_layer_absorption=True,
     mu_list=None,
 ):
+    """
+    `coh_tmm` over a whole list of vacuum wavelengths, for indices that do not depend on wavelength.
+
+    pol, n_list, d_list, th_0 and mu_list are those of `coh_tmm`; lam_vac_list is one-dimensional.
+
+    Returns a dictionary of arrays over the wavelengths: 'R', 'T', 'power_entering' and, unless
+    include_layer_absorption is False, 'layer_absorption' of shape (wavelength, layer), whose first entry is the
+    reflected and whose last is the transmitted power. 'critical_layers' lists the layers exactly at their critical
+    angle; the absorption of the interior layers is then nan.
+    """
     lam_vac_array = array(lam_vac_list, dtype=float)
     if lam_vac_array.ndim != 1:
         raise ValueError("lam_vac_list must be one-dimensional")

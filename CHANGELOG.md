@@ -5,6 +5,11 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **An API reference**, [docs/REFERENCE.md](docs/REFERENCE.md): the signature and docstring of every public name, generated
+  from the code by `python -m pystratify.docs reference`; a test keeps it current. `PointDipole`, `solve_cylinder`,
+  `CylinderSolution`, `cross_widths` and `planar.coh_tmm_wavelength_sweep`, which had no docstring, now have one, and
+  `solve_problem`'s says what it returns for each source. No code or result changes.
+
 ## 1.0.1 — a dipole in films finds every guided, leaky and weakly damped mode
 
 - **Fixed: `FilmSource` missed guided modes that are evanescent in the source layer, or that live in another layer

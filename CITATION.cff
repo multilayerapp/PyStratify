@@ -47,6 +47,18 @@ references:
     doi: 10.1364/OSAC.399979
   - type: article
     authors:
+      - family-names: Rasskazov
+        given-names: Ilia L.
+      - family-names: Utyushev
+        given-names: Anton
+      - family-names: Moroz
+        given-names: Alexander
+    title: "Numerically stable calculations for emitters interacting with a multilayered sphere"
+    journal: arXiv
+    year: 2026
+    doi: 10.48550/arXiv.2612.41687
+  - type: article
+    authors:
       - family-names: Davis
         given-names: Brynmor J.
       - family-names: Carney

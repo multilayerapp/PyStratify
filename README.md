@@ -17,6 +17,14 @@ PyStratify is the engine of **[multilayer.app](https://multilayer.app)**, a free
 three geometries, with a [theory guide](https://multilayer.app/learn/index.html) and every
 [comparison with other codes](https://multilayer.app/verification.html) plotted.
 
+## Who it is for
+
+Layered films, coated wires and fibres, and core–shell particles are the standard models behind optical coatings,
+light-emitting diodes, plasmonic sensors, aerosol and biomedical optics, infrared microscopy and single-molecule
+spectroscopy. PyStratify is written for researchers who model a measurement on such a structure, for theorists who need
+reference values for full-wave solvers, and for developers who need a dependable engine under their own tools. It does
+not treat periodic lattices, assemblies of particles or arbitrary shapes.
+
 ## Why PyStratify
 
 - **Three geometries, one method.** The transfer-matrix method for films (after Byrnes's
@@ -109,7 +117,9 @@ result["total"], result["escape"], result["absorbed"]          # perpendicular, 
 
 ![Decay rates of a dipole beside a gold sphere and above a silver mirror](https://raw.githubusercontent.com/multilayerapp/PyStratify/main/docs/images/emitters.png)
 
-**Ellipsometry.** Fit a measured Woollam file: the native oxide on a silicon wafer.
+**Ellipsometry.** Fit a measured Woollam file: the native oxide on a silicon wafer. The two file names stand for your
+own; [`examples/ellipsometry_fit.py`](https://github.com/multilayerapp/PyStratify/blob/main/examples/ellipsometry_fit.py)
+runs the same fit on measurements in the repository.
 
 ```python
 from pystratify import dispersion as dm, ellipsometry as el
@@ -172,6 +182,7 @@ More, and the accuracy to expect in every regime: [docs/NUMERICS.md](https://git
 | | |
 |---|---|
 | [User guide](https://github.com/multilayerapp/PyStratify/blob/main/docs/GUIDE.md) | the problem description, focused beams, ellipsometry and dispersion models, the sphere toolbox, conventions |
+| [API reference](https://github.com/multilayerapp/PyStratify/blob/main/docs/REFERENCE.md) | every public function and class: signature, arguments, results |
 | [API contract](https://github.com/multilayerapp/PyStratify/blob/main/docs/API.md) | which names are stable for 1.x, provisional, legacy or internal |
 | [Numerics](https://github.com/multilayerapp/PyStratify/blob/main/docs/NUMERICS.md) | how accuracy is kept, accuracy to expect, known limitations, timings |
 | [Benchmarks](https://github.com/multilayerapp/PyStratify/blob/main/benchmarks/README.md) | every comparison with another code, and how to rerun it |
@@ -211,6 +222,11 @@ and the software itself: [doi:10.5281/zenodo.23287561](https://doi.org/10.5281/z
 names every version and resolves to the latest; each release also has its own DOI on that Zenodo
 page, which is the one to cite for the exact code you ran
 ([CITATION.cff](https://github.com/multilayerapp/PyStratify/blob/main/CITATION.cff)).
+
+The formulation behind the rates of emitters in and beside multilayered spheres is derived and tested in
+
+> I. L. Rasskazov, A. Utyushev and A. Moroz, "Numerically stable calculations for emitters interacting with a
+> multilayered sphere," [arXiv:2612.41687](https://arxiv.org/abs/2612.41687) (2026).
 
 ## Licence
 

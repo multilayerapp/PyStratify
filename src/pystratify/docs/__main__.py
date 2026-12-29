@@ -1,4 +1,5 @@
 """python -m pystratify.docs build [--root .] [--run-classics] [--check]
+python -m pystratify.docs reference [--root .]
 python -m pystratify.docs review SECTION-ID [--date YYYY-MM-DD] [--root .]"""
 
 import argparse
@@ -9,6 +10,7 @@ import sys
 from pathlib import Path
 
 from .build import ContentError, _front_matter, build_manifest, review_fingerprint, stale, write_manifest
+from .reference import build_reference
 
 
 def stamp_review(root, section_id, date):
@@ -41,9 +43,16 @@ def main(argv=None):
     review.add_argument("section", help="the section's id, e.g. fresnel-equations")
     review.add_argument("--date", default=datetime.date.today().isoformat(), help="the review's date (default: today)")
     review.add_argument("--root", type=Path, default=Path.cwd(), help="the repository root (holds docs/)")
+    reference = sub.add_parser("reference", help="write docs/REFERENCE.md from the docstrings")
+    reference.add_argument("--root", type=Path, default=Path.cwd(), help="the repository root (holds docs/)")
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
+    if args.command == "reference":
+        target = root / "docs" / "REFERENCE.md"
+        target.write_text(build_reference(root))
+        print(f"wrote {target}")
+        return 0
     if args.command == "review":
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
             parser.error("--date is YYYY-MM-DD")

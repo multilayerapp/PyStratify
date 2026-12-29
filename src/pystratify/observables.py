@@ -102,12 +102,28 @@ def solve_focused(problem, outputs=("rates",), *, points=None, reference=None):
 
 
 def solve_problem(problem, outputs=("rates",), *, theta=None, phi=0, points=None, reference=None):
-    """Solve one wavelength of a resolved problem using the owned response core.
+    """Solve one wavelength of a :class:`~pystratify.Problem` and return a dict.
 
-    Plane-wave ``solution`` retains the geometry's native field reconstruction;
-    point-source rates share normalization and channel/efficiency names; a
-    :class:`FocusedBeam` goes to :func:`solve_focused` (``points``, ``reference``).
-    Angles are radians, all lengths share the caller's chosen unit.
+    Angles are in radians and all lengths share the caller's unit.
+
+    **Plane wave.** Films: ``reflectance``, ``transmittance``, ``absorptance``. Cylinders: the entries of
+    :func:`~pystratify.cross_widths`, and ``pattern`` at the azimuths ``theta`` if given
+    (:func:`~pystratify.cylinder_pattern`). Spheres: ``cross_sections``, a :class:`~pystratify.CrossSections`.
+    ``solution`` is the geometry's own solution, from which its functions compute fields and patterns; for films, a dict
+    with one solution of :mod:`pystratify.planar` per linear polarization.
+
+    **Point dipole.** ``total``, ``escape`` (radiated), ``guided`` and ``absorbed`` are decay rates divided by the total
+    rate of the same dipole in its own homogeneous medium. Each is an array over the orientations named in
+    ``orientations``: perpendicular, parallel and isotropic in films; radial, azimuthal, axial and isotropic in cylinders;
+    radial, tangential and isotropic in spheres. ``eta_escape`` and ``eta_photonic`` (escape plus guided) are quantum
+    efficiencies with the intrinsic quantum yield q0, ``extraction_fraction`` is escape / total, and ``lifetime_factor``
+    is 1 - q0 + q0 total. ``diagnostics`` holds ``converged``, the error estimates and the energy balance: check
+    ``converged`` before using a rate. With ``"pattern"`` in ``outputs``, ``pattern`` is the radiated power per solid angle
+    in the directions ``theta`` (from the outward normal in films, from +z otherwise) and ``phi``, on the scale of the
+    rates.
+
+    **Focused beam.** A :class:`~pystratify.FocusedBeam` goes to :func:`~pystratify.solve_focused`, with ``reference``
+    the reference stack of a film; with ``"field"`` in ``outputs`` it returns the near field at ``points``.
 
     A chiral problem (``problem.kappa``) or a circular plane wave (``"left"``, ``"right"``) goes
     to the chiral solvers, :func:`~pystratify.solve_chiral_films`, :func:`~pystratify.solve_chiral`

@@ -2,8 +2,8 @@
 
 PyStratify is the single source of the site's reference content: the **Learn** sections (theory, read in order
 like a textbook), the **classic papers** reproduced, and the worked **examples** both open inline. Every number
-and curve on those pages comes from PyStratify. `docs/API.md` (the 1.0 API contract) also lives here and is not
-part of the site.
+and curve on those pages comes from PyStratify. `docs/API.md` (the 1.0 API contract) and `docs/REFERENCE.md` (generated from the
+docstrings by `python -m pystratify.docs reference`) also live here and are not part of the site.
 
 ```
 docs/

@@ -1,6 +1,14 @@
-"""PyStratify: light scattering by multilayered (stratified) spheres.
+"""PyStratify: light scattering and emission by multilayered films, cylinders and spheres.
 
-Quick start::
+One problem description serves the three geometries::
+
+    import numpy as np
+    import pystratify as ps
+
+    film = ps.Problem("films", [np.inf, 200.0, np.inf], [1.0, 0.135 + 3.99j, 1.52], 633.0, ps.PlaneWave())
+    ps.solve_problem(film)["reflectance"]                # 200 nm of silver on glass
+
+A spectrum of a sphere, in one call::
 
     import numpy as np
     import pystratify as ps

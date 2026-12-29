@@ -1,14 +1,13 @@
 # PyStratify user guide
 
 The detail behind the [README](https://github.com/multilayerapp/PyStratify/blob/main/README.md)'s quick start: the problem description shared by the three geometries,
-thin-film ellipsometry (dispersion models, measurement files and fits), the focused beam, and the full sphere toolbox with its conventions. Which names are the stable 1.x surface:
+thin-film ellipsometry (dispersion models, measurement files and fits), the focused beam, and the full sphere toolbox with its conventions. Every signature: [docs/REFERENCE.md](https://github.com/multilayerapp/PyStratify/blob/main/docs/REFERENCE.md). Which names are the stable 1.x surface:
 [docs/API.md](https://github.com/multilayerapp/PyStratify/blob/main/docs/API.md). How the numbers are made accurate: [docs/NUMERICS.md](https://github.com/multilayerapp/PyStratify/blob/main/docs/NUMERICS.md).
 
 ## Films, cylinders and spheres: one problem description
 
-`solve_problem(Problem(...))` chooses the geometry's modal basis and uses the owned
-response core. NumPy/SciPy supply numerical primitives; external optical engines
-are benchmarks. A region is a passive refractive index, or a `Medium` for anything else
+`solve_problem(Problem(...))` chooses the geometry's modal basis and solves it with
+PyStratify's own response core; other optical codes serve only as benchmarks. A region is a passive refractive index, or a `Medium` for anything else
 ([below](#crystals-magneto-optics-and-sheets)); the sources are plane waves, focused beams, and
 electric/magnetic **3D point dipoles** in lossless source and exterior regions. Cylinder point sources integrate the continuous axial spectrum.
 
@@ -51,7 +50,7 @@ Rates include canonical orientations and their isotropic average, `total`, `esca
 in its own homogeneous medium. `lifetime_factor = (1-q0) + q0*total` is the inverse
 lifetime ratio; its reciprocal is the lifetime ratio. Material absorption is distinct
 from intrinsic nonradiative loss. Check convergence before using results. Numerical
-budget/precision failures raise exceptions; the HTTP adapter masks those samples.
+budget/precision failures raise exceptions.
 
 Lossy cylinder spectra guard narrow intervals next to lossless-medium light lines,
 where the vector basis loses floating-point precision. The endpoint continuation
@@ -271,16 +270,18 @@ import numpy as np
 import pystratify as ps
 
 beam = ps.FocusedBeam(0.5, 0.23)                       # NA, obscuration NA (n sin θ in the host)
-wavenumber = np.linspace(1000, 4000, 301)              # cm⁻¹
+wavenumber = np.linspace(1000, 4000, 61)               # cm⁻¹
 wavelength = 1e4 / wavenumber                          # µm
-fibre = ps.focused_cylinders([5.0], [1.49 + 0.01j, 1.0], wavelength, beam)
+n_polymer = 1.49 + 0.01j                               # one value, or n of shape (wavelength, region)
+fibre = ps.focused_cylinders([5.0], [n_polymer, 1.0], wavelength, beam)
 fibre.apparent_absorbance, fibre["extinction"], fibre.by_polarization["y"]["detected"]
 film = ps.focused_films([1, n_polymer, 1.43, 1], [np.inf, 2.0, 400.0, np.inf], wavelength, beam,
                         coherence=["i", "c", "i", "i"],
                         reference=([1, 1.43, 1], [np.inf, 400.0, np.inf], ["i", "i", "i"]))
-sphere = ps.focused_spheres([5.0], [n_pmma, 1.0], wavelength,
+sphere = ps.focused_spheres([5.0], [n_polymer, 1.0], wavelength,
                             [ps.FocusedBeam(0.5, 0.23, offset=(x, 0, 0)) for x in (0, 2, 4)])  # a line scan
-field = ps.focused_field_spheres([5.0], [n_pmma[0], 1.0], wavelength[0], beam, points)    # |E|² = 1 at the focus
+points = np.stack([np.linspace(-10, 10, 41), np.zeros(41), np.zeros(41)], axis=-1)
+field = ps.focused_field_spheres([5.0], [n_polymer, 1.0], wavelength[0], beam, points)    # |E|² = 1 at the focus
 ```
 
 `FocusedBeam(na, obscuration, collection_na, collection_obscuration, mode, illumination,
@@ -398,11 +399,13 @@ import pystratify as ps
 
 wavelength = np.linspace(500, 900, 401)                              # nm
 radii = [50.0, 55.0]                                                 # SiO2 core, Au shell
+n_gold = np.full(401, 0.2 + 3.5j)                                    # use tabulated n + ik for real work
 n = np.stack([np.full(401, 1.45), n_gold, np.full(401, 1.33)], 1)   # (W, N+1), host last
 sol = ps.solve(radii, n, wavelength)                                 # mu defaults to 1
 
 cs = ps.cross_sections(sol)                 # cs.q_ext, cs.q_sca, cs.q_abs: arrays over wavelength
 cs.ext_by_order[:, ps.TM, 0]                # electric dipole contribution
+x, y, z = np.linspace(-100, 100, 201), 0.0, 0.0
 field = ps.near_field(sol, x, y, z, wavelength_index=200)  # fields at the very surface:
                                             # ps.solve(..., regime="near") converges them
 stored = ps.shell_energy(sol, wavelength_index=200)
@@ -442,8 +445,10 @@ quad = ps.emission_rates([40.0], [n_gold[200], 1.33], wavelength[200], [0, 0, 45
                          quadrupole=np.diag([-1.0, -1.0, 2.0]))
 
 # 2D materials on interface 0: a TMD monolayer as a sheet, graphene from its conductivity
+eps_ws2 = np.full(401, 16 + 1j)             # the monolayer's in-plane permittivity, tabulated in real work
 tmd = ps.Sheet.from_film(eps_ws2, 0.618, wavelength, eps_background=1.0, eps_normal=6.5)
 sol = ps.solve([78.0], [3.9, 1.0], wavelength, sheets={0: tmd})
+wavelength_ir = np.linspace(4000, 9000, 101)
 sigma = ps.graphene_conductivity(wavelength_ir, fermi_energy=0.5, damping=0.005)  # sigma Z0; nm, eV
 sol = ps.solve([25.0], [1.45, 1.0], wavelength_ir, sheets={0: sigma})
 ```

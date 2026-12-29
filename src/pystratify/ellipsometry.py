@@ -409,6 +409,7 @@ class Parameters(dict):
     """Named :class:`Parameter` objects, in insertion order."""
 
     def add(self, name: str, value: float, min: float = -np.inf, max: float = np.inf, vary: bool = True):
+        """Add a parameter with its start ``value`` and bounds, fixed if ``vary`` is False; returns self, to chain."""
         self[name] = Parameter(float(value), float(min), float(max), bool(vary))
         return self
 
@@ -471,6 +472,7 @@ class FitResult:
         return _spectra(self.sample, self.data.wavelength, self.data.angle)
 
     def report(self) -> str:
+        """The fit as text: the MSE, each parameter with its 90 % limit, and the pairs correlated above 0.9."""
         width = max([len(name) for name in self.values] + [9])
         lines = [f"MSE = {self.mse:.4g} ({self.quantity}, {self.points} points, {len(self.free)} free)"
                  + ("" if self.success else f"  NOT CONVERGED: {self.message}")]

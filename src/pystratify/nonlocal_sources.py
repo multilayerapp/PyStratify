@@ -55,6 +55,7 @@ class NonlocalFilmSource(FilmSource):
         return pol if self.dipole == "electric" else ("p" if pol == "s" else "s")
 
     def half(self, u, half, pol):
+        """The reflection of one half of the stack at the in-plane wavenumber ``u`` (source units), and what it came from."""
         hydro = self._hydro_of(half)
         if self._physical(pol) == "s" or not hydro:
             return super().half(u, half, pol)
@@ -79,6 +80,7 @@ class NonlocalFilmSource(FilmSource):
         return self._poles_from_round_trips()
 
     def round_trips(self, u, pol):
+        """r_up r_down in each inner region at the wavenumbers ``u``; with hydrodynamic films, in the source's alone."""
         if not any(h is not None for h in self.hydro):
             return super().round_trips(u, pol)
         u = np.atleast_1d(np.asarray(u, float))
@@ -88,6 +90,7 @@ class NonlocalFilmSource(FilmSource):
         return trips
 
     def half_power(self, half, data, pol):
+        """The power that escapes through one half of the stack and the power absorbed in it, per unit incident wave."""
         if len(data) != 2 or not isinstance(data[1], FilmResponse):
             return super().half_power(half, data, pol)
         response = data[1]
@@ -155,6 +158,7 @@ class NonlocalCylinderSource(CylinderSource):
         self.magnetic = dipole == "magnetic"
 
     def solution(self, b, maximum=None):
+        """The response of the cylinder at the axial wavenumber ``b`` (source units), to azimuthal order ``maximum``."""
         from .nonlocal_cylinder import solve_nonlocal_cylinder
         return solve_nonlocal_cylinder(self.radii, self.n, self.wavelength, self.hydro, beta=self.ks * b,
                                        m_max=self.m_max if maximum is None else maximum, contact=self.contact)
@@ -204,6 +208,7 @@ class NonlocalCylinderSource(CylinderSource):
         return amp
 
     def q_at(self, solution):
+        """The radial wavenumber of the source region in ``solution``."""
         return solution.traces.q[self.layer]
 
     def _host(self, solution, amp):
@@ -220,6 +225,7 @@ class NonlocalCylinderSource(CylinderSource):
         return coefficient
 
     def spectral(self, b, maximum=None, powers=True):
+        """The integrand of the rates at the axial wavenumber ``b``: total and, with ``powers``, escaping and absorbed."""
         solution = self.solution(b, maximum)
         view = _SourceView(solution, self.layer, self.magnetic, self.radius == 0)
         work, outward, inward, pairs = self.coefficients(view)

@@ -86,6 +86,8 @@ request anyway: a real disagreement is worth more than one more agreement. Do no
 - **Fail openly.** An unsupported input raises an error, and an unconverged result is flagged.
 - **Keep the conventions**: time dependence exp(-iωt), and the units, signs and normalizations of
   [docs/GUIDE.md](docs/GUIDE.md).
+- **Document it.** Every public name has a docstring; after changing one, run `python -m pystratify.docs reference` and
+  commit `docs/REFERENCE.md`.
 - **Add a line to `CHANGELOG.md`** under *Unreleased* if a user would notice the change.
 
 Every pull request runs the tests on Python 3.10 and 3.12, and the comparisons with the codes that `pip` can install.

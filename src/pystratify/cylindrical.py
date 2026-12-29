@@ -41,6 +41,14 @@ def traces(q, k, y, beta, radius, orders, pair):
 
 @dataclass
 class CylinderSolution:
+    """The response of a concentric cylinder to an oblique plane wave, from :func:`~pystratify.solve_cylinder`.
+
+    ``radii``, ``n``, ``mu``, ``wavelength`` and ``beta`` repeat the input. ``orders`` are the azimuthal orders
+    -m_max ... m_max, ``q`` the radial wavenumber of each region, and ``t`` the T-matrix, (order, outgoing, incident), in
+    the basis (N, M): column 0 is the axial-electric incident wave and column 1 the axial-magnetic one, which couple at
+    oblique incidence. The other attributes are the scaled amplitudes from which fields and rates are computed.
+    """
+
     radii: np.ndarray
     n: np.ndarray
     mu: np.ndarray
@@ -59,6 +67,7 @@ class CylinderSolution:
     t: np.ndarray
 
     def reflection_at(self, radius):
+        """The region at ``radius``, its basis functions there, and the reflections of the structure inside and outside."""
         layer = int(np.searchsorted(self.radii, radius))
         pairs = cylinder_pair(self.q[layer], radius, self.orders)
         shape = (len(self.orders), 2, 2)
@@ -73,6 +82,11 @@ class CylinderSolution:
         return layer, pairs, regular, outgoing
 
     def field(self, points, polarization="axial-electric"):
+        """The total fields (E, H) at Cartesian ``points`` (..., 3), z along the axis, inside or outside the cylinder.
+
+        The incident wave has unit |E|, travels towards +x (and +z when ``beta`` > 0) and is ``"axial-electric"``, with E
+        in the plane of incidence, or ``"axial-magnetic"``, with H in it. H is in units of E / Z0.
+        """
         points = np.asarray(points, float)
         rho, phi, z = np.hypot(points[..., 0], points[..., 1]), np.arctan2(points[..., 1], points[..., 0]), points[..., 2]
         out_e, out_h = np.zeros(points.shape, complex), np.zeros(points.shape, complex)
@@ -96,6 +110,16 @@ class CylinderSolution:
 
 
 def solve_cylinder(radii, n, wavelength, *, mu=None, beta=0, m_max=None, _response_only=False):
+    """Scattering of a plane wave by an infinite, concentric, multilayered cylinder.
+
+    ``radii`` are the outer radii of the regions, increasing; ``n`` the refractive index n + ik of each region with the
+    host last, one more than the radii; ``mu`` the relative permeabilities (default 1). ``beta`` is the axial wavenumber,
+    k_host cos(angle) for a wave at ``angle`` from the axis, and 0 at normal incidence. ``m_max`` is the highest azimuthal
+    order (default from the size parameter). Lengths share one unit.
+
+    Returns a :class:`~pystratify.CylinderSolution`; :func:`~pystratify.cross_widths`,
+    :func:`~pystratify.cylinder_pattern` and its ``field`` method read it.
+    """
     radii, n = np.asarray(radii, float), np.asarray(n, complex)
     mu = np.ones_like(n) if mu is None else np.asarray(mu, complex)
     if radii.ndim != 1 or not len(radii) or radii[0] <= 0 or np.any(np.diff(radii) <= 0):
@@ -155,6 +179,13 @@ def solve_cylinder(radii, n, wavelength, *, mu=None, beta=0, m_max=None, _respon
 
 
 def cross_widths(solution, polarization="unpolarized"):
+    """Extinction, scattering and absorption of a cylinder per unit length, from a :class:`~pystratify.CylinderSolution`.
+
+    ``polarization`` is ``"axial-electric"`` (E in the plane of incidence), ``"axial-magnetic"`` or ``"unpolarized"``,
+    their mean. Returns a dict: ``extinction``, ``scattering`` and ``absorption`` are cross widths (power per unit length
+    over the incident irradiance, a length), and ``efficiency_extinction``, ``efficiency_scattering`` and
+    ``efficiency_absorption`` the same over the diameter. The host must be lossless.
+    """
     if solution.n[-1].imag != 0 or abs(solution.beta.imag) > 0:
         raise ValueError("cross widths require a lossless exterior and real incidence")
     a = np.eye(2, dtype=complex)

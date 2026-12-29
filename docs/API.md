@@ -1,7 +1,7 @@
 # PyStratify public API — the 1.0 contract
 
-**Status: ruled by Ilia on 2026-10-10** (roadmap WP0.4);
-it binds from 1.0. Every name in `pystratify.__all__` sits in exactly one of the first three lists
+**Status: in force since 1.0.0** (decided on 2026-10-10). The signatures and docstrings are in
+[REFERENCE.md](REFERENCE.md). Every name in `pystratify.__all__` sits in exactly one of the first three lists
 below, and the internal names in none of them; `tests/test_api_contract.py`
 fails if a name is added to `__all__` without being placed here, or placed twice. The judgement
 calls and their reasons are under **Rulings** at the end.
@@ -216,7 +216,7 @@ yet; when they do, the shared form may live under `Problem`.
 | `pystratify.problem.check_focused` | internal | constructing a `Problem` with the beam runs it and raises its `ValueError` |
 | everything else | internal | including the private planar helpers the backend's tests reach for (`_prepare_coherent_inputs`, `_coh_tmm_amplitudes_numpy`, `_coh_tmm_amplitudes_jax`) |
 
-## Rulings (Ilia, 2026-10-10)
+## Rulings (2026-10-10)
 
 1. **Research-grade sphere features are provisional**, not frozen: `shell_average`, `spectral_density`,
    `casimir_polder`, `green_dyadic` and their result types may be reshaped in a 1.x minor (with a
