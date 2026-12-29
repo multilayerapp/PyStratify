@@ -229,6 +229,10 @@ class Problem:
     def __post_init__(self):
         if self.geometry not in ("films", "cylinders", "spheres"):
             raise ValueError("geometry must be films, cylinders or spheres")
+        other = {"films": ("axial-electric", "axial-magnetic"), "cylinders": ("s", "p")}.get(self.geometry, ())
+        if isinstance(self.source, PlaneWave) and self.source.polarization in other:
+            names = "s or p" if self.geometry == "films" else "axial-electric or axial-magnetic"
+            raise ValueError(f"the linear polarizations of {self.geometry} are {names}, not {self.source.polarization}")
         if not np.isfinite(self.wavelength) or self.wavelength <= 0 or not 1e-10 <= self.tolerance <= 1e-3:
             raise ValueError("positive wavelength and tolerance in 1e-10..1e-3 are required")
         if self.order is not None and (int(self.order) != self.order or not 1 <= self.order <= 1500):

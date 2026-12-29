@@ -5,10 +5,16 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **Fixed: a cylinder took the film's polarization names and answered both with the axial-magnetic result.**
+  `PlaneWave(polarization="p")` on `"cylinders"` returned what `"s"` did, without a word, though E lies in the plane of
+  incidence of a p wave and it is the axial-electric one; a film with hydrodynamic layers answered `"axial-electric"` and
+  `"axial-magnetic"` with the unpolarized powers. `Problem` now refuses the names of another geometry, and `cross_widths`,
+  `cylinder_pattern` and `CylinderSolution.field` any name they do not know. Results asked for by the documented names are
+  unchanged.
 - **An API reference**, [docs/REFERENCE.md](docs/REFERENCE.md): the signature and docstring of every public name, generated
   from the code by `python -m pystratify.docs reference`; a test keeps it current. `PointDipole`, `solve_cylinder`,
   `CylinderSolution`, `cross_widths` and `planar.coh_tmm_wavelength_sweep`, which had no docstring, now have one, and
-  `solve_problem`'s says what it returns for each source. No code or result changes.
+  `solve_problem`'s says what it returns for each source.
 
 ## 1.0.1 — a dipole in films finds every guided, leaky and weakly damped mode
 

@@ -55,6 +55,7 @@ a file's shared fixtures are built once) with `OPENBLAS_NUM_THREADS=1`.
   scan; pyElli + lmfit when the `benchmarks` extra is installed.
 * `test_api_contract.py`: every name in `__all__` has exactly one place in `docs/API.md`
   (frozen, provisional, legacy or internal).
+* `test_polarization_names.py`: a polarization name of another geometry is refused, never answered with another result
 * `test_reference_docs.py`: `docs/REFERENCE.md` is what the docstrings say, and every public name has one
 * `test_timings_tables.py`: every row of the timing tables in the README and `docs/NUMERICS.md` quotes the median that
   `benchmarks/timings.py` recorded in `benchmarks/TIMINGS.md`, under an intro naming that run's date (nothing is timed).

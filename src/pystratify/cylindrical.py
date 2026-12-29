@@ -39,6 +39,14 @@ def traces(q, k, y, beta, radius, orders, pair):
     ), axis=-2)
 
 
+def incident_columns(polarization):
+    """The columns of a cylinder's T-matrix that an incident ``polarization`` drives; an unknown name is refused."""
+    columns = {"unpolarized": [0, 1], "axial-electric": [0], "axial-magnetic": [1]}
+    if polarization not in columns:
+        raise ValueError("a cylinder's polarization is unpolarized, axial-electric or axial-magnetic")
+    return columns[polarization]
+
+
 @dataclass
 class CylinderSolution:
     """The response of a concentric cylinder to an oblique plane wave, from :func:`~pystratify.solve_cylinder`.
@@ -90,7 +98,10 @@ class CylinderSolution:
         points = np.asarray(points, float)
         rho, phi, z = np.hypot(points[..., 0], points[..., 1]), np.arctan2(points[..., 1], points[..., 0]), points[..., 2]
         out_e, out_h = np.zeros(points.shape, complex), np.zeros(points.shape, complex)
-        incident = np.array([1, 0], complex) if polarization == "axial-electric" else np.array([0, 1j], complex)
+        columns = incident_columns(polarization)
+        if len(columns) != 1:
+            raise ValueError("a field needs one incident polarization, axial-electric or axial-magnetic")
+        incident = np.array([1, 0], complex) if columns == [0] else np.array([0, 1j], complex)
         for idx in np.ndindex(rho.shape):
             radius = max(rho[idx], 1e-12 * self.wavelength)
             layer = int(np.searchsorted(self.radii, radius))
@@ -189,7 +200,7 @@ def cross_widths(solution, polarization="unpolarized"):
     if solution.n[-1].imag != 0 or abs(solution.beta.imag) > 0:
         raise ValueError("cross widths require a lossless exterior and real incidence")
     a = np.eye(2, dtype=complex)
-    columns = [0, 1] if polarization == "unpolarized" else [0 if polarization == "axial-electric" else 1]
+    columns = incident_columns(polarization)
     power = np.sum(np.abs(solution.t[..., columns]) ** 2, axis=(0, 1))
     extinction = -np.real(np.sum(solution.t[:, [0, 1], [0, 1]], axis=0))[columns]
     factor = 4 / (2 * np.pi * solution.n[-1].real / solution.wavelength)
@@ -210,6 +221,6 @@ def cylinder_pattern(solution, phi, polarization="unpolarized", *, incident=None
         power = np.sum(np.abs(amplitudes @ np.asarray(incident)) ** 2, axis=-1)
     else:
         power = np.sum(np.abs(amplitudes) ** 2, axis=1)
-        columns = [0, 1] if polarization == "unpolarized" else [0 if polarization == "axial-electric" else 1]
+        columns = incident_columns(polarization)
         power = np.mean(power[:, columns], axis=-1)
     return 2 / (np.pi * (2 * np.pi * solution.n[-1].real / solution.wavelength)) * power
