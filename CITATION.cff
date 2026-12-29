@@ -13,8 +13,8 @@ identifiers:
     value: 10.5281/zenodo.23287561
     description: "Concept DOI: every version of PyStratify, resolving to the latest"
   - type: doi
-    value: 10.5281/zenodo.25699685
-    description: "PyStratify 1.0.1"
+    value: 10.5281/zenodo.25761978
+    description: "PyStratify 1.0.2"
 date-released: 2026-12-29
 license: GPL-3.0-or-later
 repository-code: "https://github.com/multilayerapp/PyStratify"
