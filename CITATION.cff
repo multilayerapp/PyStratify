@@ -6,7 +6,7 @@ type: software
 authors:
   - family-names: Rasskazov
     given-names: Ilia
-version: 1.0.1
+version: 1.0.2
 doi: 10.5281/zenodo.23287561
 identifiers:
   - type: doi
@@ -15,7 +15,7 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.25699685
     description: "PyStratify 1.0.1"
-date-released: 2026-12-27
+date-released: 2026-12-29
 license: GPL-3.0-or-later
 repository-code: "https://github.com/multilayerapp/PyStratify"
 keywords:

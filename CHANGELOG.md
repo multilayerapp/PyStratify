@@ -3,7 +3,7 @@
 Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/project/pystratify/) and
 [Zenodo](https://doi.org/10.5281/zenodo.23287561) (one DOI per version); `git log` has the full history.
 
-## Unreleased
+## 1.0.2 — polarization names are checked; an API reference; what the package computes, as tables
 
 - **Fixed: a cylinder took the film's polarization names and answered both with the axial-magnetic result.**
   `PlaneWave(polarization="p")` on `"cylinders"` returned what `"s"` did, without a word, though E lies in the plane of
