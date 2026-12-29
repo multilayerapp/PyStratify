@@ -25,6 +25,65 @@ spectroscopy. PyStratify is written for researchers who model a measurement on s
 reference values for full-wave solvers, and for developers who need a dependable engine under their own tools. It does
 not treat periodic lattices, assemblies of particles or arbitrary shapes.
 
+## What it computes
+
+✓ computed, – not available or not applicable: a flat film reflects and transmits, a cylinder or a sphere scatters. Any number of
+layers. A test runs a small calculation for every tick in these tables.
+
+| **Light source** | Films | Cylinders | Spheres |
+|---|:---:|:---:|:---:|
+| Plane wave, any angle and polarization | ✓ | ✓ | ✓ |
+| Circularly polarized light | ✓ | ✓ | ✓ |
+| Electric or magnetic point dipole | ✓ | ✓ | ✓ |
+| Chiral point dipole | ✓ | ✓ | ✓ |
+| Quadrupole emitter | – | – | ✓ |
+| Focused beam (microscope objective, Cassegrain) | ✓ | ✓ | ✓ |
+| Collimated laser beam | ✓ | ✓ | ✓ |
+| Detector aperture (confocal pinhole) | ✓ | – | – |
+
+| **Layers and surfaces** | Films | Cylinders | Spheres |
+|---|:---:|:---:|:---:|
+| Absorbing layers and metals | ✓ | ✓ | ✓ |
+| Amplifying (gain) layers | ✓ | ✓ | ✓ |
+| Magnetic layers (μ ≠ 1) | ✓ | ✓ | ✓ |
+| Chiral layers | ✓ | ✓ | ✓ |
+| Uniaxial and biaxial crystals | ✓ any axes | ✓ any axes | ✓ radial axis |
+| Magneto-optic layers | ✓ any direction | ✓ any direction | ✓ radial |
+| Nonlocal (hydrodynamic) metals | ✓ | ✓ | ✓ |
+| Graphene and other 2D materials | ✓ | ✓ | ✓ |
+| Quantum surface response (Feibelman) | ✓ | ✓ | ✓ |
+| Incoherent (thick) layers | ✓ | – | – |
+
+| **Results under light** | Films | Cylinders | Spheres |
+|---|:---:|:---:|:---:|
+| Reflectance, transmittance, absorptance | ✓ | – | – |
+| Scattering, absorption and extinction cross sections | – | ✓ per length | ✓ |
+| Multipole decomposition | – | ✓ | ✓ |
+| Angular scattering pattern | – | ✓ | ✓ |
+| Absorption in each layer | ✓ | ✓ | ✓ |
+| Electric and magnetic near fields | ✓ | ✓ | ✓ |
+| Stored electromagnetic energy | ✓ | ✓ | ✓ |
+| Circular dichroism | ✓ | ✓ | ✓ |
+| Ellipsometric Ψ and Δ, with fits to measurements | ✓ | – | – |
+
+| **Results for an emitter** | Films | Cylinders | Spheres |
+|---|:---:|:---:|:---:|
+| Decay rates: radiated, guided, absorbed | ✓ | ✓ | ✓ no guided modes |
+| Emission pattern | ✓ | ✓ | ✓ |
+| Frequency (Lamb) shift | ✓ | ✓ | ✓ |
+| Casimir–Polder potential | ✓ | – | ✓ |
+| Green's function between two points (energy transfer) | – | – | ✓ |
+
+Most rows combine. The main combinations that do not, and are refused with a message:
+
+- a focused beam on crystals, magneto-optic layers, 2D materials or nonlocal metals;
+- a nonlocal metal together with a crystal, a chiral layer, a 2D material or circularly polarized light;
+- an emitter inside an absorbing layer or a crystal, or in a film stack with incoherent layers.
+
+Rough and textured surfaces enter as effective-medium layers (Bruggeman, Maxwell Garnett); gratings, finite cylinders and
+particles that are not spheres are outside the package. [docs/API.md](https://github.com/multilayerapp/PyStratify/blob/main/docs/API.md)
+says which functions are stable and which may still change.
+
 ## Why PyStratify
 
 - **Three geometries, one method.** The transfer-matrix method for films (after Byrnes's

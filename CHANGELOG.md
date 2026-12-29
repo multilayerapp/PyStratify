@@ -11,6 +11,8 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
   `"axial-magnetic"` with the unpolarized powers. `Problem` now refuses the names of another geometry, and `cross_widths`,
   `cylinder_pattern` and `CylinderSolution.field` any name they do not know. Results asked for by the documented names are
   unchanged.
+- **What the package computes, as tables** in the README: light sources, layers and results against films, cylinders and
+  spheres, with a test that runs a calculation for every mark.
 - **An API reference**, [docs/REFERENCE.md](docs/REFERENCE.md): the signature and docstring of every public name, generated
   from the code by `python -m pystratify.docs reference`; a test keeps it current. `PointDipole`, `solve_cylinder`,
   `CylinderSolution`, `cross_widths` and `planar.coh_tmm_wavelength_sweep`, which had no docstring, now have one, and
