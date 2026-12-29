@@ -80,7 +80,7 @@ from .nonlocal_cylinder import NonlocalCylinder, solve_nonlocal_cylinder
 from .nonlocal_film import film_response, solve_nonlocal_film
 from .nonlocal_sources import NonlocalCylinderSource, NonlocalFilmSource
 
-__version__ = "1.0.2"
+__version__ = "1.0.3.dev0"
 
 __all__ = [
     "Problem", "PlaneWave", "PointDipole", "FocusedBeam", "collimated_beam", "solve_problem",
