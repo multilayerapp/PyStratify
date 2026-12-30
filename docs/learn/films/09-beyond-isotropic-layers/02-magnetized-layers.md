@@ -96,5 +96,5 @@ beside their width, and the transmittance starts to fall.
 The calculation takes a uniform, saturated magnetization and a constant $g$; in a real garnet $g$ and the absorption both
 rise steeply towards the ultraviolet, and the absorption sets how many passes are worth having. The layers here are
 lossless, which overstates the largest rotations. Terms of second order in the magnetization, a birefringence, are left
-out; if they matter, they can be entered as a crystal. A magnetized layer is solved under plane waves only, in a coherent
-stack.
+out; if they matter, they can be entered as a crystal. In the calculator a magnetized layer can be lit by a plane wave,
+circular light or a dipole, but not by a focused beam.

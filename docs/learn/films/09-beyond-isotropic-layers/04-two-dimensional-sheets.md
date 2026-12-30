@@ -115,4 +115,5 @@ pile up, and only the weak ohmic absorption is left.
 The conductivity is local: it does not depend on how fast the field varies along the sheet, which fails for plasmons much
 shorter than those here. The sheet is flat, clean and continuous, with one damping constant for all scattering. An imported
 graphene film on a wafer also carries residues and water, whose nanometre thickness changes the contrast by an amount
-similar to that of another layer. Sheets are solved under plane waves only.
+similar to that of another layer. In the calculator a sheet can be lit by a plane
+wave, circular light or a dipole, but not by a focused beam.

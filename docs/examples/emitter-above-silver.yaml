@@ -6,23 +6,23 @@ title: An emitter beside a silver mirror
 caption: >-
   Decay rate, relative to the polymer without the mirror, of an emitter at 600 nm in a polymer (n = 1.5) against its
   distance from a 150 nm silver film, for a dipole across the film and along it. The calculator opens on the average
-  over orientations, (Γ⊥ + 2 Γ∥)/3.
+  over orientations, a third across and two thirds along.
 plot:
   x_label: Distance [nm]
   y_label: Γ / Γ₀
   series:
-  - {key: rate_perp, label: Γ⊥}
-  - {key: rate_par, label: Γ∥}
+  - {key: rate_perp, label: Dipole across the film}
+  - {key: rate_par, label: Dipole along the film}
 readouts:
-- {label: "Γ⊥ at 10 nm", measure: {at: [rate_perp, 10]}}
-- {label: "Γ∥ at 100 nm", measure: {at: [rate_par, 100]}}
+- {label: "across, at 10 nm", measure: {at: [rate_perp, 10]}}
+- {label: "along, at 100 nm", measure: {at: [rate_par, 100]}}
 checks:
-- check: Γ⊥ at 50 nm against the integral above
+- check: across the film at 50 nm against the integral above
   reference: 2.70281
   tolerance: 0.00001
   source: the Chance–Prock–Silbey integral by adaptive quadrature, r of the film from the Airy formula
   measure: {at: [rate_perp, 50]}
-- check: Γ∥ at 100 nm against the integral above
+- check: along the film at 100 nm against the integral above
   reference: 1.44213
   tolerance: 0.00001
   source: the same quadrature

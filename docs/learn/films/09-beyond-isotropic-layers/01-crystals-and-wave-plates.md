@@ -97,5 +97,5 @@ accurate where a product of transfer matrices would lose its digits to strongly 
 
 The axis is uniform within a layer. A twisted or bent liquid crystal is entered as many thin slices with a slowly
 turning axis, enough of them that the result no longer changes. The indices here are constants chosen for illustration;
-in a real liquid crystal both depend on wavelength and temperature. A crystal layer is solved under plane waves only, and
-all layers of its stack are taken as coherent.
+in a real liquid crystal both depend on wavelength and temperature. In the calculator a crystal layer can be lit by a
+plane wave, circular light or a dipole, but not by a focused beam.
