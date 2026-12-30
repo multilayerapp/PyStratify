@@ -1,0 +1,32 @@
+id: nonlocal-silver-sphere
+script: nonlocal-silver-sphere.py
+geometry: spheres
+source: plane_wave
+title: The plasmon of a small silver sphere
+caption: >-
+  Extinction efficiency of a silver sphere in glass, with the local permittivity and with the pressure of the electron
+  gas. At a radius of 3 nm the pressure moves the resonance from 402 to 388 nm. Make the sphere larger and the two
+  curves meet.
+plot:
+  x_label: λ [nm]
+  y_label: Q_ext
+  series:
+  - {key: Q_nonlocal, label: Nonlocal}
+  - {key: Q_local, label: Local}
+params:
+- {id: radius, label: Radius, unit: nm, min: 1.5, max: 10, step: 0.5, value: 3}
+readouts:
+- {label: "peak, nonlocal", measure: {peak: Q_nonlocal}, unit: nm}
+- {label: "peak, local", measure: {peak: Q_local}, unit: nm}
+checks:
+- check: peak of the nonlocal curve against the quasi-static dipole with the nonlocal term δ (nm)
+  reference: 388
+  tolerance: 2
+  source: closed form (Raza et al. 2015), silver from the same table, on the same 2 nm grid
+  measure: {peak: Q_nonlocal}
+calculator:
+  start: nonlocal-silver-sphere
+  sphere:
+    shells:
+    - {label: Ag, n: 0.05, k: 2.2, thickness: 0.003, rii: Ag_Johnson}
+    host: {label: Glass, n: 1.5, k: 0.0}

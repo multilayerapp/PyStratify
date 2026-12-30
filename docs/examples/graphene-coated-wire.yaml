@@ -1,0 +1,33 @@
+id: graphene-coated-wire
+script: graphene-coated-wire.py
+geometry: cylinders
+source: plane_wave
+title: A nanowire wrapped in graphene
+caption: >-
+  Absorption efficiency of a dielectric wire (n = 1.45) of radius 50 nm inside one layer of graphene, in air, with the
+  light's field across the wire and along it. Across the wire the sheet's electrons resonate. The Fermi level, which a
+  gate voltage sets, tunes the resonance.
+plot:
+  x_label: λ [µm]
+  y_label: Q_abs
+  series:
+  - {key: Q_across, label: E across the wire}
+  - {key: Q_along, label: E along the wire}
+params:
+- {id: fermi, label: Fermi level, unit: eV, min: 0.3, max: 1, step: 0.1, value: 0.6}
+- {id: radius, label: Radius, unit: nm, min: 25, max: 150, step: 25, value: 50}
+readouts:
+- {label: "resonance, E across", measure: {peak: Q_across}, unit: µm}
+- {label: "largest Q_abs", measure: {max: Q_across}}
+checks:
+- check: resonance against the quasi-static dipole of a thin wire (µm)
+  reference: 8.38
+  tolerance: 0.1
+  source: peak of Im[(ε_eff − 1)/(ε_eff + 1)], ε_eff = 1.45² + iσZ₀/(k₀R), on this example's 0.1 µm grid
+  measure: {peak: Q_across}
+calculator:
+  start: graphene-coated-wire
+  cylinder:
+    shells:
+    - {label: Core, n: 1.45, k: 0.0, thickness: 0.05}
+    host: {label: Air, n: 1.0, k: 0.0}

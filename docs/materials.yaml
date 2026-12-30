@@ -101,3 +101,21 @@ rii:
     name: 'Phillips et al. 2015: n,k 0.3–1.5 µm'
     data: other/perovskite/CH3NH3PbI3/nk/Phillips.yml
     file: crosscheck/classics/data/MAPbI3_Phillips.yml
+  PMMA_Zhang-Tomson:
+    shelf: organic
+    shelf_name: ORGANIC - organic materials
+    book: poly_methyl_methacrylate
+    book_name: (C5H8O2)n (Poly(methyl methacrylate), PMMA)
+    page: Zhang-Tomson
+    name: 'Zhang et al. 2020: Tomson; n,k 0.4–20 µm'
+    data: organic/(C5H8O2)n - poly(methyl methacrylate)/nk/Zhang-Tomson.yml
+    file: crosscheck/classics/data/PMMA_Zhang-Tomson.yml
+  CaF2_Li:
+    shelf: main
+    shelf_name: MAIN - simple inorganic materials
+    book: CaF2
+    book_name: CaF2 (Calcium fluoride)
+    page: Li
+    name: 'Li 1980: n 0.15–12.0 µm; 20 °C'
+    data: main/CaF2/nk/Li.yml
+    file: crosscheck/classics/data/CaF2_Li.yml

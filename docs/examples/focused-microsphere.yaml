@@ -1,0 +1,25 @@
+id: focused-microsphere
+script: focused-microsphere.py
+geometry: spheres
+source: focused
+title: A polymer microsphere in an infrared microscope
+caption: >-
+  What a microscope with Cassegrain optics (NA 0.5, central obscuration 0.23) records from one PMMA sphere of radius
+  5 µm, and the absorbance the sphere's absorption alone would give. Most of the recorded curve is scattering.
+plot:
+  x_label: 1/λ [cm⁻¹]
+  y_label: A
+  series:
+  - {key: A_app, label: Recorded}
+  - {key: A_abs, label: Absorption alone}
+params:
+- {id: radius, label: Radius, unit: µm, min: 1, max: 8, step: 0.5, value: 5}
+readouts:
+- {label: "largest recorded A", measure: {max: A_app}}
+- {label: "largest A from absorption", measure: {max: A_abs}}
+calculator:
+  start: focused-microsphere
+  sphere:
+    shells:
+    - {label: PMMA, n: 1.48, k: 0.0, thickness: 5.0, rii: PMMA_Zhang-Tomson}
+    host: {label: Air, n: 1.0, k: 0.0}

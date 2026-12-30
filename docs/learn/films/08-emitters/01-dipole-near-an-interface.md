@@ -5,6 +5,7 @@ geometry: films
 chapter: Emitters in films
 topic: emitters
 sources: [dipole]
+examples: [emitter-above-silver]
 classics: [lukosz-kunz-1977, neyts-1998]
 description: "Emitters in thin films: decay rates by Chance–Prock–Silbey, escaping, substrate and guided power, quenching near metal, and OLED microcavities."
 reviewed:
@@ -82,6 +83,12 @@ The integration variable $s$ sorts the dipole's power into channels, and the cal
 
 The sum of the four channels is the total rate; the escaping part divided by the total is the outcoupling efficiency
 of an OLED or the collection efficiency of a single-molecule experiment.
+
+The mirror below shows them at work. Far from the silver both rates oscillate about 1. Close to it the dipole across the
+film feeds the surface plasmon and, last, the metal itself: its rate climbs to 5.8 at 10 nm. The dipole along the film
+peaks at 100 nm, where the reflected wave returns in phase, and falls towards the surface before the near field takes over.
+
+::: example emitter-above-silver
 
 ::: classic lukosz-kunz-1977
 

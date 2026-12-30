@@ -1,0 +1,23 @@
+id: focused-fibre
+script: focused-fibre.py
+geometry: cylinders
+source: focused
+title: A polymer fibre in an infrared microscope
+caption: >-
+  The same microscope over a PMMA fibre of radius 5 µm, with the light polarized along the fibre and across it. The
+  polymer is isotropic: the difference between the two curves is made by the shape alone.
+plot:
+  x_label: 1/λ [cm⁻¹]
+  y_label: A
+  series:
+  - {key: A_along, label: E along the fibre}
+  - {key: A_across, label: E across the fibre}
+readouts:
+- {label: "A at 1040 cm⁻¹, along", measure: {at: [A_along, 1040]}}
+- {label: "A at 1040 cm⁻¹, across", measure: {at: [A_across, 1040]}}
+calculator:
+  start: focused-fibre
+  cylinder:
+    shells:
+    - {label: PMMA, n: 1.48, k: 0.0, thickness: 5.0, rii: PMMA_Zhang-Tomson}
+    host: {label: Air, n: 1.0, k: 0.0}

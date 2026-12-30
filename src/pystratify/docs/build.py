@@ -517,32 +517,10 @@ def _get(block, path, where):
     return node
 
 
-def build_example(example, materials):
-    where = f"docs/examples/{example['id']}.yaml"
-    _require(example, EXAMPLE_FIELDS, where)
-    if example["geometry"] not in GEOMETRIES:
-        raise ContentError(f"{where}: geometry must be one of {GEOMETRIES}")
-    compute = COMPUTE.get((example["geometry"], example["source"]))
-    if compute is None:
-        raise ContentError(f"{where}: {example['geometry']} / {example['source']} examples are not computed yet")
-    out = dict(example)
-    out["calculator"] = resolve_calculator(example["calculator"], materials, where)
-    keys = [s["key"] for s in example["plot"]["series"]]
-    known = SERIES[(example["geometry"], example["source"])]
-    unknown = [k for k in keys if k not in known and not (example["geometry"] == "films" and LAYER_SERIES.match(k))]
-    if unknown:
-        raise ContentError(f"{where}: unknown series {unknown}; known: {known}")
-    for p in example.get("params", []):
-        _require(p, ("id", "label", "unit", "target", "scale", "min", "max", "step", "value"), f"{where} param")
-        for target in ([p["target"]] if isinstance(p["target"], str) else p["target"]):
-            current = _get(out["calculator"], target, where)
-            if abs(current - p["value"] * p["scale"]) > 1e-9 * max(1.0, abs(current)):
-                raise ContentError(f"{where}: param {p['id']} = {p['value']} × {p['scale']} but {target} holds {current}")
-            if target.endswith((".n", ".k")) and {"rii", "table"} & set(_get(out["calculator"], target.rsplit(".", 1)[0], where)):
-                raise ContentError(f"{where}: param {p['id']} sets an index the medium takes from a database or table")
+def _finish(out, example, compute, keys, materials, where):
+    """The curves, the sliders' grid, the readouts and the checks of an example, from its ``compute``."""
     x, curves = compute(out, materials)
     out["data"] = {"x": [_sig(v) for v in x], "series": {k: [_sig(v) for v in curves[k]] for k in keys}}
-    out["live"] = (example["geometry"], example["source"]) in LIVE
     out["sweep"], sweep_data = _sweep(out, x, keys, compute, materials, where)
     if sweep_data is not None:
         out["_sweep_data"] = sweep_data
@@ -563,6 +541,83 @@ def build_example(example, materials):
                        "tolerance": c["tolerance"], "pass": bool(abs(computed - c["reference"]) <= c["tolerance"]),
                        "source": c["source"]})
     out["checks"] = checks
+
+
+def _script(example, root, where):
+    """(curves function, source text) of an example computed by its own script, docs/examples/<id>.py: ``curves(**sliders)``
+    returns (x, {series key: values}). The page shows that file, so what a reader copies is what drew the figure."""
+    path = Path(root) / "docs" / "examples" / example["script"]
+    if path.name != example["script"] or path.suffix != ".py" or not path.is_file():
+        raise ContentError(f"{where}: no script {example['script']!r} beside it")
+    text, scope = path.read_text(encoding="utf-8"), {"__name__": f"example_{path.stem}"}
+    exec(compile(text, str(path), "exec"), scope)
+    if not callable(scope.get("curves")):
+        raise ContentError(f"{where}: {path.name} defines no curves()")
+    return scope["curves"], text
+
+
+def build_scripted(example, materials, root):
+    """An example whose physics the setup block cannot state (crystals, sheets, beams, emitters, chirality): computed by its
+    script. The ``calculator`` block still names the media, for the sketch, and ``calculator.start`` the calculator's saved
+    state that shows the same curves (the website holds it and checks the two against each other)."""
+    where = f"docs/examples/{example['id']}.yaml"
+    out = dict(example, calculator=resolve_calculator(example["calculator"], materials, where))
+    if "start" not in example["calculator"]:
+        raise ContentError(f"{where}: a scripted example names the calculator state that shows it (calculator.start)")
+    curves, text = _script(example, root, where)
+    for p in example.get("params", []):
+        _require(p, ("id", "label", "unit", "min", "max", "step", "value"), f"{where} param")
+    out["params"] = [dict(p, scale=p.get("scale", 1)) for p in example.get("params", [])]
+    keys = [s["key"] for s in example["plot"]["series"]]
+
+    def compute(setup, _materials):
+        here = os.getcwd()
+        os.chdir(root)      # a script reads its database pages by their paths in the repository
+        try:
+            x, got = curves(**setup["calculator"]["values"])
+        finally:
+            os.chdir(here)
+        missing = [k for k in keys if k not in got]
+        if missing or any(np.shape(got[k]) != np.shape(x) or not np.all(np.isfinite(got[k])) for k in keys):
+            raise ContentError(f"{where}: curves() must give finite {keys}, each as long as x")
+        return np.asarray(x, float), {k: np.asarray(v, float) for k, v in got.items()}
+
+    out["calculator"]["values"] = {p["id"]: p["value"] * p["scale"] for p in out["params"]}
+    for p in out["params"]:
+        p["target"] = f"values.{p['id']}"
+    out["live"], out["code"] = False, text
+    _finish(out, example, compute, keys, materials, where)
+    del out["calculator"]["values"]
+    return out
+
+
+def build_example(example, materials, root=None):
+    where = f"docs/examples/{example['id']}.yaml"
+    _require(example, EXAMPLE_FIELDS, where)
+    if example["geometry"] not in GEOMETRIES:
+        raise ContentError(f"{where}: geometry must be one of {GEOMETRIES}")
+    if "script" in example:
+        return build_scripted(example, materials, root)
+    compute = COMPUTE.get((example["geometry"], example["source"]))
+    if compute is None:
+        raise ContentError(f"{where}: {example['geometry']} / {example['source']} examples are not computed yet")
+    out = dict(example)
+    out["calculator"] = resolve_calculator(example["calculator"], materials, where)
+    keys = [s["key"] for s in example["plot"]["series"]]
+    known = SERIES[(example["geometry"], example["source"])]
+    unknown = [k for k in keys if k not in known and not (example["geometry"] == "films" and LAYER_SERIES.match(k))]
+    if unknown:
+        raise ContentError(f"{where}: unknown series {unknown}; known: {known}")
+    for p in example.get("params", []):
+        _require(p, ("id", "label", "unit", "target", "scale", "min", "max", "step", "value"), f"{where} param")
+        for target in ([p["target"]] if isinstance(p["target"], str) else p["target"]):
+            current = _get(out["calculator"], target, where)
+            if abs(current - p["value"] * p["scale"]) > 1e-9 * max(1.0, abs(current)):
+                raise ContentError(f"{where}: param {p['id']} = {p['value']} × {p['scale']} but {target} holds {current}")
+            if target.endswith((".n", ".k")) and {"rii", "table"} & set(_get(out["calculator"], target.rsplit(".", 1)[0], where)):
+                raise ContentError(f"{where}: param {p['id']} sets an index the medium takes from a database or table")
+    out["live"] = (example["geometry"], example["source"]) in LIVE
+    _finish(out, example, compute, keys, materials, where)
     out["code"] = CODE[(example["geometry"], example["source"])](out)
     return out
 
@@ -937,7 +992,7 @@ def build_manifest(root, run_classics=False, previous=None):
         example = load_yaml(path)
         if example.get("id") != path.stem:
             raise ContentError(f"{path.relative_to(root)}: the id must be the file name")
-        examples[example["id"]] = build_example(example, materials)
+        examples[example["id"]] = build_example(example, materials, root)
         if "_sweep_data" in examples[example["id"]]:
             sweeps[example["id"]] = examples[example["id"]].pop("_sweep_data")
     learn = load_learn(root)

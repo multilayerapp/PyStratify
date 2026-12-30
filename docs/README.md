@@ -68,7 +68,11 @@ step, value}` where `target` is a path into the calculator setup (e.g. `shells.0
 `scale: 0.001` for a slider in nm); `checks`, each `{check, reference, tolerance, source, measure}` with
 `measure: {peak: <series>}`; and `calculator`, the setup (below). The build adds `data` (the curves at the
 sliders' values, six significant digits), `code` (the example as a PyStratify script) and the checks'
-`computed` and `pass`. A slider's `target` is a path into the `calculator` block (`film.layers.0.thickness`,
+`computed` and `pass`. An example the setup block cannot state (a crystal, a sheet, a beam, an emitter, chirality)
+carries `script: <id>.py`, a file beside it that defines `curves(**sliders)` and returns `(x, {series key: values})`: the build
+runs it for the curves, the sweep and the checks, and the page shows it as the example's code. Its sliders have no `target`;
+its `calculator` block names the media for the sketch, and `calculator.start` the calculator's saved state that shows the
+same curves, which the website holds and tests against them. `plot.log: true` draws the values on a log scale. A slider's `target` is a path into the `calculator` block (`film.layers.0.thickness`,
 `film.layers.0.layers.1.n` for a layer inside a `repeat`, `film.substrate.n`, `film.controls.angle-deg` for the angle of
 incidence, `sphere.shells.0.thickness`); its value
 times `scale` must equal what the block holds, and it may not set the index of a medium taken from a database or

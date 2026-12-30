@@ -1,0 +1,33 @@
+id: graphene-on-silica
+script: graphene-on-silica.py
+geometry: films
+source: plane_wave
+title: One layer of graphene on oxidized silicon
+caption: >-
+  Reflectance at normal incidence of a silicon wafer with 300 nm of oxide, bare and under one layer of graphene
+  (E_F = 0.4 eV). A sheet that absorbs about 2 % of the light in free space lowers the reflectance by up to 12 % of its
+  value where the oxide puts a field maximum at the surface. Change the oxide thickness and the contrast moves.
+plot:
+  x_label: λ [nm]
+  y_label: R
+  series:
+  - {key: R, label: With graphene}
+  - {key: R_bare, label: Bare}
+params:
+- {id: oxide, label: Oxide thickness, unit: nm, min: 50, max: 350, step: 10, value: 300}
+readouts:
+- {label: "R at 580 nm, with graphene", measure: {at: [R, 580]}}
+- {label: "R at 580 nm, bare", measure: {at: [R_bare, 580]}}
+checks:
+- check: R at 580 nm with graphene against the three-medium formula with the sheet in the first Fresnel coefficient
+  reference: 0.0816913
+  tolerance: 0.0000001
+  source: closed form, r = (n₁ − n₂ − σZ₀)/(n₁ + n₂ + σZ₀)
+  measure: {at: [R, 580]}
+calculator:
+  start: graphene-on-silica
+  film:
+    incident: {label: Air, n: 1.0, k: 0.0}
+    layers:
+    - {label: SiO2, n: 1.46, k: 0.0, thickness: 0.3, rii: SiO2_Malitson}
+    substrate: {label: Si, n: 3.9, k: 0.02, rii: Si_Green-2008}

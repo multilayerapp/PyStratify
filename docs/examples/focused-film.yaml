@@ -1,0 +1,33 @@
+id: focused-film
+script: focused-film.py
+geometry: films
+source: focused
+title: A polymer film in an infrared microscope
+caption: >-
+  Apparent absorbance of a free 5 µm film of PMMA under a focused beam and under a collimated one. The focused beam
+  crosses the film over a cone of angles: the carbonyl band at 1740 cm⁻¹ reads higher and the interference fringes
+  between the bands are weaker.
+plot:
+  x_label: 1/λ [cm⁻¹]
+  y_label: A
+  series:
+  - {key: A_focused, label: Focused}
+  - {key: A_collimated, label: Collimated}
+params:
+- {id: na, label: Numerical aperture, unit: "", min: 0.2, max: 0.6, step: 0.1, value: 0.5}
+readouts:
+- {label: "A at 1740 cm⁻¹, focused", measure: {at: [A_focused, 1740]}}
+- {label: "A at 1740 cm⁻¹, collimated", measure: {at: [A_collimated, 1740]}}
+checks:
+- check: collimated A at 1740 cm⁻¹ against a plane wave at normal incidence
+  reference: 1.35155
+  tolerance: 0.0005
+  source: scalar transfer matrix, −log₁₀ T
+  measure: {at: [A_collimated, 1740]}
+calculator:
+  start: focused-film
+  film:
+    incident: {label: Air, n: 1.0, k: 0.0}
+    layers:
+    - {label: PMMA, n: 1.48, k: 0.0, thickness: 5.0, rii: PMMA_Zhang-Tomson}
+    substrate: {label: Air, n: 1.0, k: 0.0}

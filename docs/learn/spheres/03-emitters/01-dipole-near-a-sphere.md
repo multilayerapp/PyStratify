@@ -5,6 +5,7 @@ geometry: spheres
 chapter: Emitters near spheres
 topic: sphere-emitters
 sources: [dipole]
+examples: [emitter-near-gold]
 classics: [ruppin-1982, anger-2006]
 description: "A dipole beside or inside a sphere: radiative and non-radiative decay rates, quantum yield, and the trade-off between enhancement and quenching."
 reviewed:
@@ -99,6 +100,12 @@ sphere enhances the fluorescence by a factor of several at about 5 nm, a 20 nm s
 is the product of two factors, the excitation rate, proportional to the local plane-wave intensity $|\mathbf{E}|^2$ at
 the molecule, and the quantum yield; both are sphere calculations, one with a plane wave and one with a dipole, and
 the calculator runs them with the same inputs.
+
+The two rates beside a gold sphere of radius 40 nm show both trends. At 2 nm the total rate is a thousand times $\Gamma_0$
+and 1.2 % of the power leaves; at 10 nm the emitter still radiates 5.7 times faster than in water, and 35 % leaves; at
+40 nm, 83 %.
+
+::: example emitter-near-gold
 
 ::: classic anger-2006
 

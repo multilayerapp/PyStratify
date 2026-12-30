@@ -79,7 +79,7 @@ def test_a_sweep_point_is_a_fresh_computation(manifest):
             for key in keys[:-1]:
                 node = node[int(key)] if isinstance(node, list) else node[key]
             node[keys[-1]] = value * param["scale"]
-        fresh = build_example(example, materials)
+        fresh = build_example(example, materials, ROOT)
         assert fresh["data"]["x"] == grid["x"]
         for key, ys in fresh["data"]["series"].items():
             np.testing.assert_allclose(grid["series"][key][i], ys, rtol=1e-5, atol=1e-9)

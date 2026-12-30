@@ -1,0 +1,43 @@
+id: faraday-microcavity
+script: faraday-microcavity.py
+geometry: films
+source: plane_wave
+title: Faraday rotation in a microcavity
+caption: >-
+  A half-wave garnet layer (n = 2.3, magnetized along the normal) between two quarter-wave mirrors, under p-polarized
+  light. The dashed curve is the transmitted light whose polarization has turned to s; its ratio to T at the resonance
+  is sin² of the rotation angle. More mirror pairs mean more passes through the garnet, and a larger rotation.
+plot:
+  x_label: λ [nm]
+  y_label: T
+  log: true
+  series:
+  - {key: T, label: "T, both polarizations"}
+  - {key: T_conv, label: "T, p → s"}
+params:
+- {id: gyration, label: Gyration g, unit: "", min: 0.002, max: 0.02, step: 0.002, value: 0.01}
+- {id: pairs, label: Mirror pairs, unit: "", min: 2, max: 6, step: 1, value: 4}
+readouts:
+- {label: "resonance", measure: {peak: T}, unit: nm}
+- {label: "largest p → s conversion", measure: {max: T_conv}}
+checks:
+- check: p → s conversion at 630 nm against |t₊ − t₋|²/4 of the two circular waves
+  reference: 0.0023515
+  tolerance: 0.000002
+  source: two scalar transfer matrices with garnet indices √(n² ± g)
+  measure: {at: [T_conv, 630]}
+calculator:
+  start: faraday-microcavity
+  film:
+    incident: {label: Air, n: 1.0, k: 0.0}
+    layers:
+    - repeat: 4
+      layers:
+      - {label: High, n: 2.1, k: 0.0, thickness: 0.075}
+      - {label: Low, n: 1.46, k: 0.0, thickness: 0.1079}
+    - {label: Garnet, n: 2.3, k: 0.0, thickness: 0.137}
+    - repeat: 4
+      layers:
+      - {label: Low, n: 1.46, k: 0.0, thickness: 0.1079}
+      - {label: High, n: 2.1, k: 0.0, thickness: 0.075}
+    substrate: {label: Glass, n: 1.52, k: 0.0}

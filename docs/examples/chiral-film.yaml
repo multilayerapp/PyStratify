@@ -1,0 +1,33 @@
+id: chiral-film
+script: chiral-film.py
+geometry: films
+source: plane_wave
+title: Circular dichroism of a chiral polymer film
+caption: >-
+  2 µm of PMMA on a calcium-fluoride window. The polymer's carbonyl band is given a dissymmetry of 10⁻³ at
+  1728 cm⁻¹, a value chosen for illustration (PMMA itself is not chiral). The curve is the difference between the absorbances
+  of left and right circular light.
+plot:
+  x_label: 1/λ [cm⁻¹]
+  y_label: ΔA
+  series:
+  - {key: dA, label: "ΔA = A(left) − A(right)"}
+params:
+- {id: thickness, label: Thickness, unit: µm, min: 0.5, max: 10, step: 0.5, value: 2}
+readouts:
+- {label: "largest ΔA", measure: {max: dA}}
+- {label: "at", measure: {peak: dA}, unit: cm⁻¹}
+checks:
+- check: ΔA at 1728 cm⁻¹ against 8π d Im κ / (λ ln 10)
+  reference: 0.00067790
+  tolerance: 0.0000001
+  source: Beer–Lambert law of the two circular waves
+  measure: {at: [dA, 1728]}
+calculator:
+  start: chiral-film
+  film:
+    incident: {label: Air, n: 1.0, k: 0.0}
+    layers:
+    - {label: PMMA, n: 1.48, k: 0.0, thickness: 2.0, rii: PMMA_Zhang-Tomson}
+    - {label: CaF2, n: 1.4, k: 0.0, thickness: 400, coherency: i, rii: CaF2_Li}
+    substrate: {label: Air, n: 1.0, k: 0.0}

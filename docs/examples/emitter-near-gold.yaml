@@ -1,0 +1,32 @@
+id: emitter-near-gold
+script: emitter-near-gold.py
+geometry: spheres
+source: dipole
+title: An emitter beside a gold sphere
+caption: >-
+  Total and radiative decay rates of an emitter at 600 nm in water, averaged over its orientation, against its distance
+  from the surface of a gold sphere of radius 40 nm. The gap between the curves is the power the gold absorbs.
+plot:
+  x_label: Distance [nm]
+  y_label: Γ / Γ₀
+  log: true
+  series:
+  - {key: rate_total, label: Γ_tot}
+  - {key: rate_escape, label: Γ_rad}
+params:
+- {id: radius, label: Radius, unit: nm, min: 10, max: 100, step: 10, value: 40}
+readouts:
+- {label: "Γ_tot at 10 nm", measure: {at: [rate_total, 10]}}
+- {label: "Γ_rad at 10 nm", measure: {at: [rate_escape, 10]}}
+checks:
+- check: Γ_tot at 10 nm against the sum over multipoles
+  reference: 16.3976
+  tolerance: 0.0001
+  source: the total-rate sums over the Mie coefficients, written independently with SciPy's Bessel functions
+  measure: {at: [rate_total, 10]}
+calculator:
+  start: emitter-near-gold
+  sphere:
+    shells:
+    - {label: Au, n: 0.25, k: 3.1, thickness: 0.04, rii: Au_Johnson}
+    host: {label: Water, n: 1.33, k: 0.0}

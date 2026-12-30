@@ -1,0 +1,34 @@
+id: liquid-crystal-wave-plate
+script: liquid-crystal-wave-plate.py
+geometry: films
+source: plane_wave
+title: A liquid-crystal layer as a half-wave plate
+caption: >-
+  1.25 µm of a planar liquid crystal (n_o = 1.52, n_e = 1.74) between glasses of index 1.52, at normal incidence. The
+  incident light is s polarized and the optic axis lies at 45° to it. Near 550 nm the layer is a half-wave plate:
+  almost all the light leaves p polarized. Turn the axis, or change the thickness, and watch the converted part.
+plot:
+  x_label: λ [nm]
+  y_label: T
+  series:
+  - {key: T, label: "T, both polarizations"}
+  - {key: T_conv, label: "T, s → p"}
+params:
+- {id: thickness, label: Thickness, unit: nm, min: 250, max: 2500, step: 250, value: 1250}
+- {id: azimuth, label: "Axis azimuth φ", unit: °, min: 0, max: 90, step: 15, value: 45}
+readouts:
+- {label: "largest s → p conversion", measure: {max: T_conv}}
+- {label: "s → p conversion at 632 nm", measure: {at: [T_conv, 632]}}
+checks:
+- check: s → p conversion at 632 nm against sin²(π Δn d / λ)
+  reference: 0.9590
+  tolerance: 0.006
+  source: closed form without interface reflections, which reach ((n_e − n_o)/(n_e + n_o))² = 0.0046
+  measure: {at: [T_conv, 632]}
+calculator:
+  start: liquid-crystal-wave-plate
+  film:
+    incident: {label: Glass, n: 1.52, k: 0.0}
+    layers:
+    - {label: Liquid crystal, n: 1.52, k: 0.0, thickness: 1.25}
+    substrate: {label: Glass, n: 1.52, k: 0.0}

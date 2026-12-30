@@ -1,0 +1,26 @@
+id: chiral-microsphere
+script: chiral-microsphere.py
+geometry: spheres
+source: plane_wave
+title: Circular dichroism of a chiral microsphere
+caption: >-
+  The film's polymer, with the same illustrative dissymmetry of 10⁻³ at 1728 cm⁻¹, as a sphere of radius 2.5 µm. What it
+  removes from the beam (extinction) differs between left and right light through scattering as well as absorption: the
+  extinction curve changes sign where the absorption curve is a single band. Shrink the sphere and the two agree.
+plot:
+  x_label: 1/λ [cm⁻¹]
+  y_label: ΔQ
+  series:
+  - {key: dQ_ext, label: "ΔQ_ext"}
+  - {key: dQ_abs, label: "ΔQ_abs"}
+params:
+- {id: radius, label: Radius, unit: µm, min: 0.25, max: 5, step: 0.25, value: 2.5}
+readouts:
+- {label: "ΔQ_ext at 1728 cm⁻¹", measure: {at: [dQ_ext, 1728]}}
+- {label: "ΔQ_abs at 1728 cm⁻¹", measure: {at: [dQ_abs, 1728]}}
+calculator:
+  start: chiral-microsphere
+  sphere:
+    shells:
+    - {label: PMMA, n: 1.48, k: 0.0, thickness: 2.5, rii: PMMA_Zhang-Tomson}
+    host: {label: Air, n: 1.0, k: 0.0}

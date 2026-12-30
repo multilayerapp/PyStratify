@@ -1,0 +1,32 @@
+id: rough-silicon
+script: rough-silicon.py
+geometry: films
+source: plane_wave
+title: Rough silicon in the ultraviolet
+caption: >-
+  Reflectance at normal incidence of polished silicon, and of silicon whose surface is a mixed layer, half silicon and
+  half air (Bruggeman). Five nanometres take five points of reflectance off at 250 nm and almost nothing off at 600 nm.
+plot:
+  x_label: λ [nm]
+  y_label: R
+  series:
+  - {key: R, label: Rough}
+  - {key: R_flat, label: Flat}
+params:
+- {id: roughness, label: Rough layer, unit: nm, min: 0, max: 20, step: 1, value: 5}
+readouts:
+- {label: "R at 250 nm, rough", measure: {at: [R, 250]}}
+- {label: "R at 600 nm, rough", measure: {at: [R, 600]}}
+checks:
+- check: R of the flat surface at 250 nm against |(1 − n)/(1 + n)|²
+  reference: 0.675667
+  tolerance: 0.000001
+  source: Fresnel, silicon from the same table
+  measure: {at: [R_flat, 250]}
+calculator:
+  start: rough-silicon
+  film:
+    incident: {label: Air, n: 1.0, k: 0.0}
+    layers:
+    - {label: Si, n: 3.9, k: 0.02, thickness: 500, coherency: i, rii: Si_Green-2008}
+    substrate: {label: Air, n: 1.0, k: 0.0}
