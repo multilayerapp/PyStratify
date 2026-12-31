@@ -5,6 +5,11 @@ Notable changes to PyStratify. Every release is on [PyPI](https://pypi.org/proje
 
 ## Unreleased
 
+- **A dipole beside or inside a cylinder is several times faster.** `CylinderSource` evaluates its axial spectrum in
+  batches, on the adaptive rule the crystal sources use, instead of one wavenumber at a time, and solves the orders m
+  and −m once. Rates, orders and convergence verdicts agree with the previous ones within the requested tolerance; the
+  number of evaluations reported is a different one. Nonlocal metals keep their own path.
+
 ## 1.0.2 — polarization names are checked; an API reference; what the package computes, as tables
 
 - **Fixed: a cylinder took the film's polarization names and answered both with the axial-magnetic result.**

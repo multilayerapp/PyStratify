@@ -147,6 +147,8 @@ class NonlocalCylinderSource(CylinderSource):
     region is the jump of its own Poynting plus hydrodynamic flux, taken inside it (well
     conditioned where it absorbs)."""
 
+    batched = False
+
     def __init__(self, radii, n, wavelength, radius, dipole="electric", m_max=None, tolerance=1e-6, hydrodynamic=None,
                  contact="electrochemical"):
         super().__init__(radii, n, wavelength, radius, dipole, m_max, tolerance)

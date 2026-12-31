@@ -22,8 +22,10 @@ def log_apply(matrix, logarithms):
 
 
 def vectors(q, k, beta, radius, orders, pair):
+    """The basis fields M and N, (orders, component), at one radius. ``q`` and ``beta`` may carry leading axes, which lead here too."""
     f, df, _ = pair
     m = np.asarray(orders)
+    q, beta = (np.asarray(v)[..., None] if np.ndim(v) else v for v in (q, beta))
     M = np.stack((1j * m * f / (q * radius), -df, np.zeros_like(f)), axis=-1)
     N = np.stack((1j * beta * df / k, -beta * m * f / (k * q * radius), q * f / k), axis=-1)
     return M, N
@@ -78,15 +80,15 @@ class CylinderSolution:
         """The region at ``radius``, its basis functions there, and the reflections of the structure inside and outside."""
         layer = int(np.searchsorted(self.radii, radius))
         pairs = cylinder_pair(self.q[layer], radius, self.orders)
-        shape = (len(self.orders), 2, 2)
+        shape = np.shape(self.q[layer]) + (len(self.orders), 2, 2)
         regular, outgoing = np.zeros(shape, complex), np.zeros(shape, complex)
         jlog, hlog = pairs[0][2], pairs[1][2]
         if layer:
             old_j, old_h = self.outer_pairs[layer - 1][0][2], self.outer_pairs[layer - 1][1][2]
-            regular = self.response.regular_out[layer - 1] * np.exp(old_j - old_h + hlog - jlog)[:, None, None]
+            regular = self.response.regular_out[layer - 1] * np.exp(old_j - old_h + hlog - jlog)[..., None, None]
         if layer < len(self.radii):
             old_j, old_h = self.inner_pairs[layer][0][2], self.inner_pairs[layer][1][2]
-            outgoing = self.response.outgoing_in[layer] * np.exp(jlog - hlog + old_h - old_j)[:, None, None]
+            outgoing = self.response.outgoing_in[layer] * np.exp(jlog - hlog + old_h - old_j)[..., None, None]
         return layer, pairs, regular, outgoing
 
     def field(self, points, polarization="axial-electric"):
@@ -120,7 +122,7 @@ class CylinderSolution:
         return out_e, out_h
 
 
-def solve_cylinder(radii, n, wavelength, *, mu=None, beta=0, m_max=None, _response_only=False):
+def solve_cylinder(radii, n, wavelength, *, mu=None, beta=0, m_max=None, _response_only=False, _orders=None):
     """Scattering of a plane wave by an infinite, concentric, multilayered cylinder.
 
     ``radii`` are the outer radii of the regions, increasing; ``n`` the refractive index n + ik of each region with the
@@ -140,15 +142,17 @@ def solve_cylinder(radii, n, wavelength, *, mu=None, beta=0, m_max=None, _respon
     if not np.isfinite(wavelength) or wavelength <= 0:
         raise ValueError("wavelength must be positive and finite")
     k = 2 * np.pi * n / wavelength
-    q = outgoing_root(k * k - beta * beta)
+    # an array of beta (the package's own batches) leads the orders in every quantity below, after the region or interface
+    squares = (k * k).reshape((-1,) + (1,) * np.ndim(beta))
+    q = outgoing_root(squares - beta * beta)
     if np.any(np.abs(q) < 1e-13 / wavelength):
         raise ValueError("exact axial incidence/light-line evaluation needs its limiting form")
     if m_max is None:
-        size = max(abs(q * radii[-1]))
+        size = np.max(abs(q * radii[-1]))
         m_max = max(8, int(np.ceil(size + 4 * size ** (1 / 3) + 8)))
     if int(m_max) != m_max or not 1 <= m_max <= 1500:
         raise ValueError("m_max must be an integer in 1..1500")
-    orders = np.arange(-int(m_max), int(m_max) + 1)
+    orders = np.arange(-int(m_max), int(m_max) + 1) if _orders is None else _orders
     inner = [cylinder_pair(q[j], r, orders) for j, r in enumerate(radii)]
     outer = [cylinder_pair(q[j + 1], r, orders) for j, r in enumerate(radii)]
     transforms = []
@@ -158,34 +162,34 @@ def solve_cylinder(radii, n, wavelength, *, mu=None, beta=0, m_max=None, _respon
         transforms.append(np.linalg.solve(to, ti))
     transfers = np.array(transforms)
     propagation = np.array([
-        np.exp(outer[j][0][2] - outer[j][1][2] + inner[j + 1][1][2] - inner[j + 1][0][2])[:, None, None]
+        np.exp(outer[j][0][2] - outer[j][1][2] + inner[j + 1][1][2] - inner[j + 1][0][2])[..., None, None]
         for j in range(len(radii) - 1)
-    ]).reshape(len(radii) - 1, len(orders), 1, 1)
+    ]).reshape((len(radii) - 1,) + q.shape[1:] + (len(orders), 1, 1))
     response = block_sweep(transfers, propagation)
     if _response_only:
         return CylinderSolution(radii, n, mu, float(wavelength), beta, orders, q, response, transfers, inner, outer, None, None, None, None, None)
-    log_a = np.full((len(n), len(orders), 2, 2), -np.inf + 0j)
-    log_a[-1, :, 0, 0] = log_a[-1, :, 1, 1] = 0
+    log_a = np.full(q.shape + (len(orders), 2, 2), -np.inf + 0j)
+    log_a[-1, ..., 0, 0] = log_a[-1, ..., 1, 1] = 0
     for j in range(len(radii) - 1, -1, -1):
         C = transfers[j]
-        inverse = np.linalg.inv(C[:, :2, :2] + C[:, :2, 2:] @ response.regular_in[j])
-        log_a[j] = log_apply(inverse, log_a[j + 1]) + (outer[j][0][2] - inner[j][0][2])[:, None, None]
+        inverse = np.linalg.inv(C[..., :2, :2] + C[..., :2, 2:] @ response.regular_in[j])
+        log_a[j] = log_apply(inverse, log_a[j + 1]) + (outer[j][0][2] - inner[j][0][2])[..., None, None]
     log_b = np.full_like(log_a, -np.inf)
     for j in range(1, len(n)):
         reflection = response.regular_out[j - 1]
         offset = outer[j - 1][0][2] - outer[j - 1][1][2]
-        log_b[j] = log_apply(reflection, log_a[j]) + offset[:, None, None]
+        log_b[j] = log_apply(reflection, log_a[j]) + offset[..., None, None]
     t = np.exp(log_b[-1])
     if not np.all(np.isfinite(t)):
         raise ArithmeticError("cylindrical response exceeded numerical precision")
     log_bo = np.full_like(log_a, -np.inf)
     log_so = np.full_like(log_a, -np.inf)
-    log_bo[-1, :, 0, 0] = log_bo[-1, :, 1, 1] = 0
+    log_bo[-1, ..., 0, 0] = log_bo[-1, ..., 1, 1] = 0
     for j in range(len(radii) - 1, -1, -1):
         C = transfers[j]
-        inverse = np.linalg.inv(C[:, 2:, :2] @ response.outgoing_in[j] + C[:, 2:, 2:])
-        log_bo[j] = log_apply(inverse, log_bo[j + 1]) + (outer[j][1][2] - inner[j][1][2])[:, None, None]
-        log_so[j] = log_value(response.outgoing_in[j]) + (inner[j][1][2] - inner[j][0][2])[:, None, None]
+        inverse = np.linalg.inv(C[..., 2:, :2] @ response.outgoing_in[j] + C[..., 2:, 2:])
+        log_bo[j] = log_apply(inverse, log_bo[j + 1]) + (outer[j][1][2] - inner[j][1][2])[..., None, None]
+        log_so[j] = log_value(response.outgoing_in[j]) + (inner[j][1][2] - inner[j][0][2])[..., None, None]
     return CylinderSolution(radii, n, mu, float(wavelength), beta, orders, q, response, transfers, inner, outer, log_a, log_b, log_bo, log_so, t)
 
 

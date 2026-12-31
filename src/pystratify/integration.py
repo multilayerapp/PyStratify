@@ -56,9 +56,11 @@ _KRONROD = np.r_[_KRONROD, 0.209482141084727828012999174891714, _KRONROD[::-1]]
 _GAUSS = np.r_[_GAUSS, 0.417959183673469387755102040816327, _GAUSS[::-1]]
 
 
-def integrate_batched(function, breaks, tolerance=1e-6, max_evaluations=200000, batch=1024):
+def integrate_batched(function, breaks, tolerance=1e-6, max_evaluations=200000, batch=1024, summed=False):
     """:func:`integrate` for a function of an array of points, (N,) -> (N, ...): every panel of a refinement level is
-    evaluated together. The substitution x = a + (b - a) sin^2 t removes square-root endpoint singularities."""
+    evaluated together. The substitution x = a + (b - a) sin^2 t removes square-root endpoint singularities. A panel is
+    refined until its error is below its share of the tolerance; ``summed`` also stops once all the errors together are
+    within it, for densities whose rounding noise, or a step between two of their forms, never meets a small panel's share."""
     breaks = np.unique(np.asarray(breaks, float))
     a, b = breaks[:-1], breaks[1:]
     low, high = np.zeros(a.size), np.full(a.size, np.pi / 2)
@@ -81,6 +83,8 @@ def integrate_batched(function, breaks, tolerance=1e-6, max_evaluations=200000, 
         scale = max(1.0, float(np.max(np.abs(done + part.sum(0)))))
         good = errors <= tolerance * scale * (high - low) / span
         good |= errors <= 1e-15 * scale                                   # rounding: a finer panel gains nothing
+        if summed and error + float(errors.sum()) <= tolerance * scale:
+            good[:] = True
         done, error = done + part[good].sum(0), error + float(errors[good].sum())
         if np.all(good):
             return Integral(done, error, evaluations, True)

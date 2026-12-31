@@ -7,7 +7,7 @@ from scipy.optimize import minimize_scalar, brentq
 
 from .cylindrical import solve_cylinder, vectors
 from .special import cylinder_pair
-from .integration import integrate
+from .integration import integrate, integrate_batched
 from .response import source_coefficients
 
 
@@ -27,18 +27,24 @@ class CylinderRates:
 
 
 def axis_vectors(beta, k, q, orders):
-    M, N = np.zeros((len(orders), 3), complex), np.zeros((len(orders), 3), complex)
+    shape = np.shape(q) + (len(orders), 3)
+    M, N = np.zeros(shape, complex), np.zeros(shape, complex)
     for i, m in enumerate(orders):
         if m == 0:
-            N[i, 2] = q / k
+            N[..., i, 2] = q / k
         elif m == 1:
-            M[i, :2], N[i, :2] = (1j / 2, -.5), (1j * beta / (2 * k), -beta / (2 * k))
+            M[..., i, :2] = 1j / 2, -.5
+            N[..., i, 0], N[..., i, 1] = 1j * beta / (2 * k), -beta / (2 * k)
         elif m == -1:
-            M[i, :2], N[i, :2] = (1j / 2, .5), (-1j * beta / (2 * k), -beta / (2 * k))
+            M[..., i, :2] = 1j / 2, .5
+            N[..., i, 0], N[..., i, 1] = -1j * beta / (2 * k), -beta / (2 * k)
     return M, N
 
 
 class CylinderSource:
+    #: the spectral density takes an array of axial wavenumbers (the nonlocal source solves them one at a time)
+    batched = True
+
     def __init__(self, radii, n, wavelength, radius, dipole="electric", m_max=None, tolerance=1e-6):
         self.radii, self.n = np.asarray(radii, float), np.asarray(n, complex)
         self.wavelength, self.radius = float(wavelength), float(radius)
@@ -63,13 +69,18 @@ class CylinderSource:
         self.m_max = int(m_max) if m_max is not None else (1 if radius == 0 else min(1500, needed))
         self.explicit_order = m_max is not None
 
-    def solution(self, b, maximum=None):
+    def _batch(self, orders):
+        """How many axial wavenumbers are solved together: about 30 MB of matrices."""
+        return min(512, max(1, 30000 // (orders * len(self.n))))
+
+    def solution(self, b, maximum=None, orders=None):
+        """The cylinder's response at the axial wavenumber ``b`` (source units), a number or an array."""
         # the integrand is integrable at a layer's light line but q^2 = k^2 - beta^2 rounds to zero within
         # ~1e-15 of it: evaluate 1e-12 away, on the same side (an ulp in b is not an ulp in q^2)
         for line in self.n.real[self.n.imag == 0] / self.n[self.layer].real:
-            if abs(b - line) < 1e-12 * line:
-                b = line + (1e-12 if b >= line else -1e-12) * line
-        return solve_cylinder(self.radii, self.n, self.wavelength, mu=self.mu, beta=self.ks * b, m_max=self.m_max if maximum is None else maximum)
+            b = np.where(np.abs(b - line) < 1e-12 * line, line + np.where(b >= line, 1e-12, -1e-12) * line, b)[()]
+        return solve_cylinder(self.radii, self.n, self.wavelength, mu=self.mu, beta=self.ks * b,
+                              m_max=self.m_max if maximum is None else maximum, _orders=orders)
 
     def coefficients(self, solution):
         d, radius, orders = self.layer, self.radius, solution.orders
@@ -82,27 +93,27 @@ class CylinderSource:
             direct = np.stack((Nr, Mr), axis=-2)
             S = np.exp(solution.log_s[0])
             reflected = S @ direct
-            field = np.einsum("mip,mij->mpj", np.stack((N, M), axis=-2), reflected)
-            reflected_work = np.einsum("mii->mi", field)
+            field = np.einsum("...ip,...ij->...pj", np.stack((N, M), axis=-2), reflected)
+            reflected_work = np.einsum("...ii->...i", field)
             return reflected_work, direct, None, None
-        d, pairs, R, S = solution.reflection_at(radius)
+        d, pairs, R, S = solution.reflection_at(radius)  # leading axes, if any, are those of an array of wavenumbers
         Mj, Nj = vectors(q, k, beta, radius, orders, pairs[0])
         Mh, Nh = vectors(q, k, beta, radius, orders, pairs[1])
         Mjr, Njr = vectors(q, k, -beta, radius, -orders, pairs[0])
         Mhr, Nhr = vectors(q, k, -beta, radius, -orders, pairs[1])
-        factor = np.exp(pairs[0][2] + pairs[1][2])[:, None, None]
+        factor = np.exp(pairs[0][2] + pairs[1][2])[..., None, None]
         direct_regular = factor * np.stack((Nhr, Mhr), axis=-2)
         direct_outgoing = factor * np.stack((Njr, Mjr), axis=-2)
         A, B = source_coefficients(R, S, direct_regular, direct_outgoing, blocks=True)
-        field = np.einsum("mip,mij->mpj", np.stack((Nj, Mj), axis=-2), A) + np.einsum("mip,mij->mpj", np.stack((Nh, Mh), axis=-2), B)
-        reflected_work = np.einsum("mii->mi", field)
+        field = np.einsum("...ip,...ij->...pj", np.stack((Nj, Mj), axis=-2), A) + np.einsum("...ip,...ij->...pj", np.stack((Nh, Mh), axis=-2), B)
+        reflected_work = np.einsum("...ii->...i", field)
         return reflected_work, direct_outgoing + B, direct_regular + A, pairs
 
     @staticmethod
     def inverse_reference(log_matrix, function_log=0):
-        reference = log_matrix + (function_log[:, None, None] if np.ndim(function_log) else function_log)
+        reference = log_matrix + (function_log[..., None, None] if np.ndim(function_log) else function_log)
         scale = np.max(reference.real, axis=(-2, -1))
-        inverse = np.linalg.inv(np.exp(reference - scale[:, None, None]))
+        inverse = np.linalg.inv(np.exp(reference - scale[..., None, None]))
         return inverse, scale
 
     def amplitudes(self, solution, outward, inward, pairs):
@@ -121,28 +132,35 @@ class CylinderSource:
         out, scale_out, inward, scale_in = amplitudes
         pairs = cylinder_pair(solution.q[layer], radius, solution.orders)
         if layer >= self.layer:
-            B = np.exp(solution.log_b_out[layer] + pairs[1][2][:, None, None] - scale_out[:, None, None]) @ out
-            A = np.exp(solution.log_s[layer] + (pairs[0][2] - pairs[1][2])[:, None, None]) @ B
+            B = np.exp(solution.log_b_out[layer] + (pairs[1][2] - scale_out)[..., None, None]) @ out
+            A = np.exp(solution.log_s[layer] + (pairs[0][2] - pairs[1][2])[..., None, None]) @ B
         else:
-            A = np.exp(solution.log_a[layer] + pairs[0][2][:, None, None] - scale_in[:, None, None]) @ inward
-            B = np.exp(solution.log_b[layer] + pairs[1][2][:, None, None] - scale_in[:, None, None]) @ inward
+            A = np.exp(solution.log_a[layer] + (pairs[0][2] - scale_in)[..., None, None]) @ inward
+            B = np.exp(solution.log_b[layer] + (pairs[1][2] - scale_in)[..., None, None]) @ inward
         k = self.k0 * self.n[layer]
         Mj, Nj = vectors(solution.q[layer], k, solution.beta, radius, solution.orders, pairs[0])
         Mh, Nh = vectors(solution.q[layer], k, solution.beta, radius, solution.orders, pairs[1])
-        E = np.einsum("mip,mij->mpj", np.stack((Nj, Mj), axis=-2), A) + np.einsum("mip,mij->mpj", np.stack((Nh, Mh), axis=-2), B)
-        H = -1j * self.n[layer] / self.mu[layer] * (np.einsum("mip,mij->mpj", np.stack((Mj, Nj), axis=-2), A) + np.einsum("mip,mij->mpj", np.stack((Mh, Nh), axis=-2), B))
+        E = np.einsum("...ip,...ij->...pj", np.stack((Nj, Mj), axis=-2), A) + np.einsum("...ip,...ij->...pj", np.stack((Nh, Mh), axis=-2), B)
+        H = -1j * self.n[layer] / self.mu[layer] * (np.einsum("...ip,...ij->...pj", np.stack((Mj, Nj), axis=-2), A) + np.einsum("...ip,...ij->...pj", np.stack((Mh, Nh), axis=-2), B))
         return E, H
 
     def spectral(self, b, maximum=None, powers=True):
-        solution = self.solution(b, maximum)
+        """(reflected work, escape, absorbed, tail) per unit axial wavenumber at ``b``, a number or an array, whose axis then
+        leads. Mirroring in the plane of the axis and the dipole turns order m into -m and leaves the powers of the radial,
+        azimuthal and axial dipoles unchanged, so orders 0 ... m_max are solved and those above 0 count twice."""
+        b = np.asarray(b, float)
+        orders = np.arange((self.m_max if maximum is None else maximum) + 1)
+        weight = np.where(orders > 0, 2.0, 1.0)[:, None]
+        solution = self.solution(b[()], maximum, orders)
         work, outward, inward, pairs = self.coefficients(solution)
-        green = 1.5 * np.sum(work, axis=0)
-        escape, absorbed = np.zeros(3), np.zeros(3)
+        green = 1.5 * np.sum(weight * work, axis=-2)
+        escape, absorbed = np.zeros(b.shape + (3,)), np.zeros(b.shape + (3,))
         if powers:
             amplitudes = self.amplitudes(solution, outward, inward, pairs)
-            coefficient = np.exp(-amplitudes[1])[:, None, None] * amplitudes[0]
-            if self.ks * b < self.k0 * self.n[-1].real:
-                escape = 1.5 * (self.mu[self.layer] / self.mu[-1]).real * np.sum(np.abs(coefficient) ** 2, axis=(0, 1))
+            coefficient = np.exp(-amplitudes[1])[..., None, None] * amplitudes[0]
+            radiates = (self.ks * b < self.k0 * self.n[-1].real)[..., None]
+            escape = np.where(radiates, 1.5 * (self.mu[self.layer] / self.mu[-1]).real
+                              * np.sum(weight * np.sum(np.abs(coefficient) ** 2, axis=-2), axis=-2), 0.0)
             for j in range(len(self.radii)):
                 if self.n[j].imag == 0:
                     continue
@@ -152,18 +170,20 @@ class CylinderSource:
                         flux.append(np.zeros(3))
                         continue
                     E, H = self.field_at(solution, amplitudes, j, r)
-                    flux.append(r * np.sum(np.real(E[:, 1] * H[:, 2].conj() - E[:, 2] * H[:, 1].conj()), axis=0))
-                absorbed += .75 * np.pi * self.mu[self.layer].real * self.k0 * (flux[0] - flux[1])
+                    flux.append(r * np.sum(weight * np.real(E[..., 1, :] * H[..., 2, :].conj() - E[..., 2, :] * H[..., 1, :].conj()), axis=-2))
+                absorbed = absorbed + .75 * np.pi * self.mu[self.layer].real * self.k0 * (flux[0] - flux[1])
             # Near the host's and the source medium's light lines the M, N basis carries 1/q factors whose
             # TE/TM-coupled terms cancel in the reflected work (m = +-1 lost ~1e-4 eps / (1 - b)^2: 1e-5 at
             # 1e-7 from the line, nonsense at 1e-10). There take its real part from the power balance at
             # this axial wavenumber, Re(green) = escape + absorbed - direct, which holds to ~1e-14 wherever
             # green is accurate; elsewhere the balance stays an independent check.
             host_line = self.n[-1].real / self.n[self.layer].real
-            if min(abs(b - host_line) / host_line, abs(b - 1)) < 1e-3:
-                direct = np.array([.75 * (1 + b * b), .75 * (1 + b * b), 1.5 * (1 - b * b)]) if b < 1 else np.zeros(3)
-                green = escape + absorbed - direct + 1j * green.imag
-        tail =0.0 if self.radius == 0 else float(np.max(np.sum(np.abs(work[np.abs(solution.orders) >= max(1, solution.orders[-1] - 3)]), axis=0)))
+            near = (np.minimum(np.abs(b - host_line) / host_line, np.abs(b - 1)) < 1e-3)[..., None]
+            direct = np.where((b < 1)[..., None], np.stack([.75 * (1 + b * b), .75 * (1 + b * b), 1.5 * (1 - b * b)], axis=-1), 0.0)
+            green = np.where(near, escape + absorbed - direct + 1j * green.imag, green)
+        tail = np.zeros(b.shape)
+        if self.radius != 0:
+            tail = np.max(np.sum((weight * np.abs(work))[..., orders >= max(1, orders[-1] - 3), :], axis=-2), axis=-1)
         return green, escape, absorbed, tail
 
     def guided_poles(self):
@@ -177,13 +197,14 @@ class CylinderSource:
         # the first cell of the uniform grid could never be an interior minimum
         near_cutoff = low + (high - low) * np.geomspace(1e-8, 1 / count, 24)
         grid = np.unique(np.r_[near_cutoff, np.linspace(low + 1e-8, high - 1e-8, count)])
-        positive = np.arange(self.m_max, 2 * self.m_max + 1)
+        orders = np.arange(self.m_max + 1)
         def determinant(b):
-            sol = solve_cylinder(self.radii, self.n, self.wavelength, mu=self.mu, beta=self.ks * b, m_max=self.m_max, _response_only=True)
+            sol = solve_cylinder(self.radii, self.n, self.wavelength, mu=self.mu, beta=self.ks * b, m_max=self.m_max, _response_only=True, _orders=orders)
             C = sol.transfers[-1]
-            D = C[:, :2, :2] + C[:, :2, 2:] @ sol.response.regular_in[-1]
-            return np.linalg.det(D)[positive] / np.maximum(1e-300, np.sum(np.abs(D[positive]) ** 2, axis=(-2, -1)))
-        values = np.abs(np.array([determinant(b) for b in grid]))
+            D = C[..., :2, :2] + C[..., :2, 2:] @ sol.response.regular_in[-1]
+            return np.linalg.det(D) / np.maximum(1e-300, np.sum(np.abs(D) ** 2, axis=(-2, -1)))
+        batch = self._batch(self.m_max + 1)
+        values = np.abs(np.concatenate([determinant(grid[i:i + batch]) for i in range(0, len(grid), batch)]))
         poles = []
         for m in range(values.shape[1]):
             indices = np.flatnonzero((values[1:-1, m] < values[:-2, m]) & (values[1:-1, m] < values[2:, m])) + 1
@@ -244,7 +265,7 @@ class CylinderSource:
             regular_parts.append((root, step, left, right))
         def sample(b):
             green, escape, absorbed, tail = self.spectral(b)
-            return np.r_[green.real, escape, absorbed, tail]
+            return np.concatenate((green.real, escape, absorbed, np.asarray(tail)[..., None]), axis=-1)
         caps, grazing_error, cap_evaluations = [], 0.0, 0
         if np.any(self.n.imag):
             lines = np.unique(self.n[self.n.imag == 0].real / self.n[self.layer].real)
@@ -266,7 +287,8 @@ class CylinderSource:
                     # budget; never relax the requested convergence tolerance.
                     grazing_error += 4 * width * float(np.max(abs(value - away)))
                     caps.append((line, side, width, value))
-        def integrand(b):
+        def replaced(b):
+            """The density where it is not sampled, across a guided pole and in the caps at a light line; else None."""
             for root, step, left, right in regular_parts:
                 if abs(b - root) < step:
                     f = (b - root + step) / (2 * step)
@@ -274,10 +296,26 @@ class CylinderSource:
             for line, side, width, value in caps:
                 if 0 <= side * (b - line) < width:
                     return value
-            return sample(b)
+            return None
+        def integrand(b):
+            value = replaced(b)
+            return sample(b) if value is None else value
+        def integrand_batched(points):
+            known = [replaced(b) for b in points]
+            unknown = np.array([value is None for value in known])
+            values = np.zeros((len(points), 10))
+            if np.any(unknown):
+                values[unknown] = sample(points[unknown])
+            for i in np.flatnonzero(~unknown):
+                values[i] = known[i]
+            return values
         breaks = [0, *[v / self.n[self.layer].real for v in self.n.real if v > 0], self.maximum]
         breaks += [p - step for p, step in zip(poles, steps)] + [p + step for p, step in zip(poles, steps)]
-        integral = integrate(integrand, [b for b in breaks if 0 <= b <= self.maximum], tolerance, max_evaluations - cap_evaluations)
+        breaks = [b for b in breaks if 0 <= b <= self.maximum]
+        budget = max_evaluations - cap_evaluations
+        # the error is judged against the largest channel: a margin keeps a weak one (escape beside a metal) as accurate
+        integral = (integrate_batched(integrand_batched, breaks, tolerance / 20, budget, self._batch(self.m_max + 1), summed=True) if self.batched
+                    else integrate(integrand, breaks, tolerance, budget))
         total, escape, absorbed = 1 + integral.value[:3] + guided, integral.value[3:6], integral.value[6:9]
         balance = np.abs(total - escape - guided - absorbed) / np.maximum(1, abs(total))
         tail_ok = self.radius == 0 or integral.value[-1] <= tolerance * max(1, np.max(abs(total)))

@@ -43,8 +43,9 @@ def test_film_emitter(dipole, depth):
                                                ([20.0, 25.0], [1.46, N_AG, 1.33], 28.0, 1)],
                          ids=["in the core", "outside"])
 def test_cylinder_emitter(radii, n, r, layer, dipole):
-    local = CylinderSource(radii, n, W, r, dipole, m_max=60)._rates_once(1e-6, 20000)
-    same = NonlocalCylinderSource(radii, n, W, r, dipole, m_max=60, hydrodynamic={})._rates_once(1e-6, 20000)
+    # the two integrate the same density by different rules: both to a tolerance below the agreement asked for
+    local = CylinderSource(radii, n, W, r, dipole, m_max=60)._rates_once(1e-7, 20000)
+    same = NonlocalCylinderSource(radii, n, W, r, dipole, m_max=60, hydrodynamic={})._rates_once(1e-7, 20000)
     assert np.max(np.abs(same.total - local.total) / local.total) <= 1e-8
     assert np.max(np.abs(same.escape - local.escape) / local.escape) <= 1e-8
     nonlocal_ = NonlocalCylinderSource(radii, n, W, r, dipole, m_max=60, hydrodynamic={layer: AG})._rates_once(1e-6, 20000)

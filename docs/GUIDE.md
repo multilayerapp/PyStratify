@@ -58,7 +58,8 @@ uncertainty is reported as `diagnostics.grazing_error` and included in the integ
 error; it must meet the requested tolerance alongside independent channel balance
 and angular-tail checks. Lossless guided-mode integration is unchanged. Scaled
 Hankel functions use direct evaluation with logarithmic high-order overflow recovery,
-and pattern cuts at the same polar angle share their mode coefficients.
+and pattern cuts at the same polar angle share their mode coefficients. The axial spectrum is evaluated in batches on an
+adaptive Gauss-Kronrod rule, and orders m and -m, whose powers are equal, are solved once.
 
 Patterns use `outputs=("rates", "pattern"), theta=..., phi=...` with broadcast angle
 arrays in radians, and return normalized power per solid angle. Film theta zero

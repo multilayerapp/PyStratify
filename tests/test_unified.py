@@ -96,6 +96,33 @@ def test_cylinder_density_near_the_light_line_is_the_power_balance():
     assert_rows(unified.light_line_power_balance())
 
 
+@pytest.mark.parametrize('dipole', ['electric', 'magnetic'])
+@pytest.mark.parametrize('radii, n, radius', [([.01], [.25+3.1j, 1], .015), ([.05, .06], [1.5, .25+3.1j, 1], .02),
+                                              ([.1, .2], [1.5, 1.33, 1], .15), ([.3], [1.5, 1], 0)])
+def test_cylinder_density_of_an_array_is_the_density_of_each_wavenumber(radii, n, radius, dipole):
+    """An array of axial wavenumbers, light lines included, gives each one's own density; orders m and -m are equal."""
+    from pystratify.cylinder_emission import CylinderSource
+    source = CylinderSource(radii, n, .6, radius, dipole)
+    light = source.n[-1].real / source.n[source.layer].real
+    b = np.r_[0, .3, .999 * light, light, 1, 1.0001, np.linspace(1.1, source.maximum, 9)]
+    together = source.spectral(b)
+    for i, value in enumerate(b):
+        for whole, one in zip(together, source.spectral(value)):
+            np.testing.assert_allclose(whole[i], one, rtol=1e-10, atol=1e-10)
+    solution = source.solution(.3)
+    work = source.coefficients(solution)[0]
+    np.testing.assert_allclose(1.5 * work.sum(0), source.spectral(.3, powers=False)[0], rtol=1e-10, atol=1e-10)
+
+
+def test_summed_error_ends_a_batched_integral_that_a_panel_share_cannot():
+    """A step in the density, here 1e-5 at an irrational point, never meets a shrinking panel's share of the tolerance."""
+    from pystratify.integration import integrate_batched
+    step = lambda x: (1e-5 * (x > 1 / np.pi))[:, None]
+    result = integrate_batched(step, [0, 1], 1e-7, 2000, summed=True)
+    assert result.converged and result.error <= 1e-7 and result.evaluations < 1000
+    np.testing.assert_allclose(result.value, 1e-5 * (1 - 1 / np.pi), atol=1e-7)
+
+
 def test_cylinder_pattern_reuses_modes_for_azimuthal_cuts(monkeypatch):
     from pystratify.cylinder_emission import CylinderSource
     source=CylinderSource([.1],[1.5,1],.6,.2,m_max=20)
